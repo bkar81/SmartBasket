@@ -162,7 +162,7 @@ textarea.input{resize:vertical;min-height:90px;line-height:1.4}
 .nl[data-must]::after{content:"★";position:absolute;left:var(--sx,0px);top:0;color:#9B1C1C;font-family:system-ui,sans-serif;font-size:19px}
 .nl[data-head]{font-weight:700;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
 .nl[data-hl]{background:linear-gradient(transparent 18%,rgba(255,221,64,.6) 18%,rgba(255,221,64,.6) 86%,transparent 86%)}
-.nl[data-box=done]{color:#6b7280!important;text-decoration:line-through}
+.nl[data-box=done]{opacity:.6;text-decoration:line-through}
 .ntool{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:35;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -6px 18px rgba(0,0,0,.18)}
 body.noting .nav{display:none}
 body.noting .ntool{bottom:var(--kb,0px)}

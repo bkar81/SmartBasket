@@ -19,14 +19,14 @@ html = f'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" id="vp" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Smart Basket™ — Your Shopping Companion</title>
-<meta name="description" content="Smart Basket™ — Your Shopping Companion by BK. Free, private, offline shopping lists and vendor bills for fruits and vegetables.">
+<meta name="description" content="Smart Basket™ — Your Shopping Companion by B.Y.K. Free, private, offline shopping lists and vendor bills for fruits and vegetables.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <style>
-/* Fonts: BKHand Bold (Font 1) and BKHand Compact Bold (Font 2) by BK; Noto Sans Tamil and Devanagari, SIL Open Font License 1.1 */
+/* Fonts: BKHand Bold (Font 1) and BKHand Compact Bold (Font 2) by B.Y.K; Noto Sans Tamil and Devanagari, SIL Open Font License 1.1 */
 {font_css}
 {rd('style.css')}
 </style>

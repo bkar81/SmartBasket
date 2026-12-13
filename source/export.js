@@ -289,7 +289,7 @@ const SBExport = (() => {
         if (r.hl && r.text) { const w = ctx.measureText(r.text).width; ctx.fillStyle = 'rgba(255,221,64,.55)'; ctx.fillRect(tx - 6, base - size * .78, w + 12, size * .98); }
         if (r.box) {
           const bs = size * .62, bx = r.px, by = base - bs;
-          ctx.strokeStyle = th.ink; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bs, bs);
+          ctx.strokeStyle = r.color && th.kind === 'note' ? r.color : th.ink; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bs, bs);
           if (r.box === 'done') { ctx.beginPath(); ctx.moveTo(bx + bs * .18, by + bs * .52); ctx.lineTo(bx + bs * .42, by + bs * .78); ctx.lineTo(bx + bs * .86, by + bs * .2); ctx.stroke(); }
         }
         ctx.fillStyle = r.color && th.kind === 'note' ? r.color : th.ink;

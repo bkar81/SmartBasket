@@ -1,7 +1,7 @@
-/* Smart Basket™ — Your Shopping Companion. Developed by BK.
+/* Smart Basket™ — Your Shopping Companion. Developed by B.Y.K.
    Offline-first PWA: no network calls, no tracking. Data lives in IndexedDB on this device. */
 'use strict';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const CATALOG_VERSION = 'catalog-1.0.0';
 const STORE_KEY = 'state';
 
@@ -55,16 +55,16 @@ const DOCS = {
 <h4>Settings</h4><ul><li><b>General</b>: theme, default names, second line, your own name sets (for example “Vendor 1”).</li><li><b>Products</b>: correct names, add your own items and pictures.</li><li><b>Headings</b>: the title and any lines (name, address, phone) printed on top.</li><li><b>Bill design</b>: six styles, Font 1 / Font 2, “Half Kilo” or “500 g”, items per page.</li><li><b>Backup</b>: full backup and restore, product list and saved lists.</li></ul>
 <h4>Install</h4><p>Open the app link in Chrome (Android) and choose <b>Install app</b>, or Safari (iPhone) → Share → <b>Add to Home Screen</b>. After the first visit it works without internet. The single file can also be opened directly; then lists are kept in that browser only.</p>` },
   privacy: { title: 'Privacy policy', html: `
-<p>Smart Basket™ by BK keeps everything — lists, bills, headings, item edits, pictures and settings — only on your device. Nothing is sent to BK or anyone else.</p>
+<p>Smart Basket™ by B.Y.K keeps everything — lists, bills, headings, item edits, pictures and settings — only on your device. Nothing is sent to B.Y.K or anyone else.</p>
 <p>There is no login, no analytics, no advertising and no third-party service. The app makes no network requests except to check for a newer version of its own files when installed from the web and online.</p>
 <p>Data leaves your device only when you choose to share or download a file. Backups contain everything you typed, including names, addresses and phone numbers in headings, so keep them safe.</p>
 <p>To delete your data use Settings → Backup → Reset app, clear this site's data in your browser, or uninstall the app.</p>` },
   terms: { title: 'Terms of use', html: `
 <p>Smart Basket™ is free for personal and small-business use.</p>
-<p>Amounts are calculated from the quantities and rates you type. Please check every bill before sharing or paying; BK is not responsible for errors in prices, quantities, totals or names.</p>
+<p>Amounts are calculated from the quantities and rates you type. Please check every bill before sharing or paying; B.Y.K is not responsible for errors in prices, quantities, totals or names.</p>
 <p>Tamil and Hindi names are provided as a convenience and may contain mistakes; correct them in Settings → Products. Pictures you add must be ones you may use.</p>
 <p>The app is provided “as is”, without warranty. Keep a backup of anything important.</p>
-<p>Font 1 and Font 2 (BKHand), the Smart Basket artwork and item pictures belong to BK. Noto Sans fonts are used under the SIL Open Font License.</p>` }
+<p>Font 1 and Font 2 (BKHand), the Smart Basket artwork and item pictures belong to B.Y.K. Noto Sans fonts are used under the SIL Open Font License.</p>` }
 };
 
 /* ---------- reference data ---------- */
@@ -471,7 +471,7 @@ const SCREENS = {
   },
   about() {
     return topMain() + `<main>
-      <div class="card about-hero"><img src="${LOGO}" alt="Smart Basket"><div style="font-size:24px;font-weight:800">Smart Basket™</div><div class="muted">Your Shopping Companion</div><div style="font-weight:700;margin-top:4px">Developed by BK</div>
+      <div class="card about-hero"><img src="${LOGO}" alt="Smart Basket"><div style="font-size:24px;font-weight:800">Smart Basket™</div><div class="muted">Your Shopping Companion</div><div style="font-weight:700;margin-top:4px">Developed by B.Y.K</div>
         <div class="small muted">Version ${APP_VERSION}</div><div class="small muted">Free · Private · Offline</div>
         <button class="btn sm" style="margin-top:8px" data-a="checkUpdate">Check for updates</button></div>
       <div class="feat">

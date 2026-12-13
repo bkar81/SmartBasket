@@ -1,6 +1,6 @@
 # Smart Basket™ — Your Shopping Companion
 
-**Developed by BK · Version 1.4.0**
+**Developed by B.Y.K · Version 1.5.0**
 
 Smart Basket makes shopping lists and vendor bills for fruits and vegetables. It is free and private and works offline: no login, no ads, no tracking, and all data stays on your device.
 
@@ -47,4 +47,4 @@ Smart Basket makes shopping lists and vendor bills for fruits and vegetables. It
 4. Commit. Installed apps pick up the update from **About → Check for updates**.
 
 ## Credits
-Smart Basket™, its artwork and item pictures, and the BKHand fonts © BK. Noto Sans Tamil and Noto Sans Devanagari © Google, SIL Open Font License 1.1 (`source/fonts/OFL-NotoSans.txt`). All rights reserved unless a licence file says otherwise.
+Smart Basket™, its artwork and item pictures, and the BKHand fonts © B.Y.K. Noto Sans Tamil and Noto Sans Devanagari © Google, SIL Open Font License 1.1 (`source/fonts/OFL-NotoSans.txt`). All rights reserved unless a licence file says otherwise.
