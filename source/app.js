@@ -1,7 +1,7 @@
 /* Smart Basket™ — Your Shopping Companion. Developed by BK.
    Offline-first PWA: no network calls, no tracking. Data lives in IndexedDB on this device. */
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const CATALOG_VERSION = 'catalog-1.0.0';
 const STORE_KEY = 'state';
 
@@ -50,6 +50,7 @@ const DOCS = {
 <h4>Shopping list or vendor bill</h4><p>A shopping list has no prices: tick items as you buy them. A vendor bill adds rate, amount, discount, delivery and total. Rates are per kg for weights and per piece, dozen, bunch or packet otherwise.</p>
 <h4>Share</h4><p>Tap <b>Preview &amp; share</b>. Choose the names, bill style, heading and items per page, then share to WhatsApp or download PNG, JPEG, PDF or CSV. Long lists split into pages and every page repeats the heading.</p>
 <h4>Write a note</h4><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Type the note's own heading at the top. Start a line with <b>*</b> to highlight it, <b>[ ]</b> for a tick box or <b>[x]</b> for a ticked one. Use the buttons above the page to add ½, ¼, ¾, ₹, kg or today's date. Under <b>Page style</b> choose ink colour, ruled, plain, squared or margin paper, paper colour, numbering, text size and a signature. Turn on <b>Page view</b> to see the handwritten page while typing. Pages, sharing, saving and templates work the same as for lists.</p>
+<h4>★ Pro mode</h4><p>Turn on <b>Pro mode</b> in the Basket to make your own groups (Sambar, Guests, Festival…) and mark items <b>Must buy</b>. Each group prints as a heading in its own pen colour, must-buy items get a dark-red ★, and a key line explains the star. <b>Must buy on top</b> moves them first inside each group. In notes, start a line with <b>#</b> for a coloured section and <b>!</b> for must-buy. Simple lists stay exactly as before.</p>
 <h4>Save and reuse</h4><p>Save lists from the Basket. Saved lists can be reopened, copied, kept as templates or sent to family as a list file, which they import from Home → Saved lists.</p>
 <h4>Settings</h4><ul><li><b>General</b>: theme, default names, second line, your own name sets (for example “Vendor 1”).</li><li><b>Products</b>: correct names, add your own items and pictures.</li><li><b>Headings</b>: the title and any lines (name, address, phone) printed on top.</li><li><b>Bill design</b>: six styles, Font 1 / Font 2, “Half Kilo” or “500 g”, items per page.</li><li><b>Backup</b>: full backup and restore, product list and saved lists.</li></ul>
 <h4>Install</h4><p>Open the app link in Chrome (Android) and choose <b>Install app</b>, or Safari (iPhone) → Share → <b>Add to Home Screen</b>. After the first visit it works without internet. The single file can also be opened directly; then lists are kept in that browser only.</p>` },
@@ -119,7 +120,7 @@ function seedProduct(c) {
   return { id: c.id, cat: c.cat, names: { ...c.names }, aliases: [...(c.aliases || [])], unit: c.unit || 'kg', rate: null, rateUnit: c.unit === 'g' ? 'kg' : (c.unit || 'kg'), fav: false, img: '', builtin: true, check: c.check || '' };
 }
 function newList(mode = 'shop') {
-  return { id: uid('l'), name: mode === 'bill' ? 'New bill' : mode === 'note' ? 'New note' : 'New list', mode, rows: [], text: '', note: mode === 'note' ? { ...NOTE_DEFAULTS } : undefined, lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
+  return { pro: mode !== 'note' && !!(S && S.settings && S.settings.proDefault), id: uid('l'), name: mode === 'bill' ? 'New bill' : mode === 'note' ? 'New note' : 'New list', mode, rows: [], text: '', note: mode === 'note' ? { ...NOTE_DEFAULTS } : undefined, lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
 }
 function defaultHeader() {
   return { id: 'h-default', name: 'My list', title: 'My Vegetable List', details: '', footer: '', showDate: true, align: 'center', titleStyle: 'multi', titleColor: '#1f4fa8', logo: '' };
@@ -132,9 +133,9 @@ function defaults() {
     categories: [...SB_CATEGORIES],
     profiles: [...LANGS.map(([key, label]) => ({ key, label, builtin: true })), ...[1, 2].map(n => ({ key: 'c' + n, label: 'Custom ' + n, builtin: false }))],
     headers: [defaultHeader()],
-    lists: [], history: [],
+    lists: [], history: [], groups: [],
     current: newList('shop'),
-    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, notePerPage: 18, billInk: 'blue', headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
+    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, notePerPage: 18, billInk: 'blue', starColor: 'darkred', mustInk: 'red', mustKey: true, keyText: '= must buy, others if available', mustTop: false, proDefault: false, headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
   };
 }
 /* fill missing keys from defaults; add new built-in catalogue items */
@@ -149,6 +150,7 @@ function normalize(st) {
   for (const [key, label] of LANGS) if (!out.profiles.some(p => p.key === key)) out.profiles.push({ key, label, builtin: true });
   if (!Array.isArray(out.headers) || !out.headers.length) out.headers = d.headers;
   out.lists = Array.isArray(out.lists) ? out.lists : [];
+  out.groups = Array.isArray(out.groups) ? out.groups.filter(g => g && g.id && g.name) : [];
   if (!st) out.catalogVersion = CATALOG_VERSION;
   out.history = Array.isArray(out.history) ? out.history : [];
   if (!out.current || !Array.isArray(out.current.rows)) out.current = newList('shop');
@@ -331,6 +333,8 @@ function noteOpts(l) {
   const n = Object.assign({}, NOTE_DEFAULTS, (l && l.note) || {});
   for (const [k, vals] of Object.entries(NOTE_ENUMS)) if (!vals.includes(n[k])) n[k] = NOTE_DEFAULTS[k];
   n.title = String(n.title || '').slice(0, 80); n.sign = String(n.sign || '').slice(0, 80); n.showDate = n.showDate !== false;
+  const sc = {}; if (n.sectionColors && typeof n.sectionColors === 'object') for (const [k, v] of Object.entries(n.sectionColors)) if (INK_COLORS[v] && typeof k === 'string') sc[k.slice(0, 40)] = v;
+  n.sectionColors = sc;
   return n;
 }
 
@@ -408,15 +412,17 @@ const SCREENS = {
       <button class="ibtn gold" data-a="saveList" aria-label="Save list">${I.save}</button><button class="ibtn ghost" data-a="basketMenu" aria-label="More options">${I.more}</button></header>
     <main>
       <div class="seg" role="tablist"><button class="${!bill ? 'on' : ''}" data-a="mode" data-m="shop" role="tab" aria-selected="${!bill}">Shopping list</button><button class="${bill ? 'on' : ''}" data-a="mode" data-m="bill" role="tab" aria-selected="${bill}">Vendor bill (₹)</button></div>
-      <div class="pills"><button class="pill on" data-a="pickLang">Names: ${esc(profLabel(lang))} ▾</button><button class="pill" data-a="go" data-s="picker">${I.plus.replace('<svg', '<svg width="16" height="16"')} Add items</button>${!bill && L.rows.some(r => r.done) ? `<button class="pill" data-a="uncheckAll">Untick all</button>` : ''}</div>
-      ${L.rows.length ? `<div class="card flush"><div class="rows" id="rows">${L.rows.map((r, i) => basketRow(r, i, lang, bill)).join('')}</div></div>`
+      <div class="pills"><button class="pill on" data-a="pickLang">Names: ${esc(profLabel(lang))} ▾</button><button class="pill" data-a="go" data-s="picker">${I.plus.replace('<svg', '<svg width="16" height="16"')} Add items</button><button class="pill ${L.pro ? 'on' : ''}" data-a="togglePro" aria-pressed="${!!L.pro}">★ Pro mode</button>${L.pro ? `<button class="pill" data-a="manageGroups">My groups</button>` : ''}${!bill && L.rows.some(r => r.done) ? `<button class="pill" data-a="uncheckAll">Untick all</button>` : ''}</div>
+      ${L.pro && L.rows.length ? `<p class="small muted" style="margin:0">Pro mode: tap an item to mark it <b>Must buy</b> or put it in one of your groups (Sambar, Guests…). Each group prints in its own pen colour.</p>` : ''}
+      ${L.rows.length ? (L.pro ? proOrder(L).map(({ g, items }) => `<div class="card flush"><div class="ghead" style="--gc:${g ? INK_COLORS[g.ink] || '#888' : 'var(--dim)'}"><i></i>${esc(g ? g.name : (S.groups.some(x => L.rows.some(r => r.group === x.id)) ? 'Others' : 'Items'))}<span class="small muted">${items.length}</span></div><div class="rows">${items.map(i => basketRow(L.rows[i], i, lang, bill, true)).join('')}</div></div>`).join('')
+        : `<div class="card flush"><div class="rows" id="rows">${L.rows.map((r, i) => basketRow(r, i, lang, bill)).join('')}</div></div>`)
         : `<div class="card empty"><img src="${LOGO}" alt=""><p style="margin:8px 0 12px">Your basket is empty.</p><button class="btn primary" data-a="go" data-s="picker">${I.plus} Add items</button></div>`}
       ${bill && L.rows.length ? `<div class="card totals">
         <div class="set-row"><span class="lbl">Items total${t.priced < L.rows.length ? ` <span class="small muted">(${L.rows.length - t.priced} without price)</span>` : ''}</span><b>${money(t.items)}</b></div>
         <div class="set-row"><label class="lbl" for="disc">Discount</label><input id="disc" class="mini-in" inputmode="decimal" data-ch="discount" value="${L.discount ? L.discount / 100 : ''}" placeholder="₹0"></div>
         <div class="set-row"><label class="lbl" for="deliv">Delivery</label><input id="deliv" class="mini-in" inputmode="decimal" data-ch="delivery" value="${L.delivery ? L.delivery / 100 : ''}" placeholder="₹0"></div>
         <div class="set-row"><span class="lbl" style="font-weight:800">Total</span><span class="tot">${money(t.total)}</span></div></div>` : ''}
-      ${!bill && L.rows.length ? `<p class="small muted" style="margin:0;text-align:center">Tick items as you buy. Drag ⠿ to reorder. Tap an item to change it.</p>` : ''}
+      ${!bill && L.rows.length ? `<p class="small muted" style="margin:0;text-align:center">Tick items as you buy. ${L.pro ? 'Items are shown by group.' : 'Drag ⠿ to reorder.'} Tap an item to change it.</p>` : ''}
     </main>
     ${L.rows.length ? `<div class="actionbar"><button class="btn" data-a="go" data-s="picker">${I.plus} Add</button><button class="btn primary" style="flex:1" data-a="go" data-s="preview">Preview &amp; share ${I.arrow}</button></div>` : ''}`;
   },
@@ -439,6 +445,7 @@ const SCREENS = {
         <label class="field ${note ? 'hidden' : ''}"><span>Heading</span><select class="input" data-ch="pv-header">${S.headers.map(h => `<option value="${esc(h.id)}" ${(L.headerId || S.settings.headerId) === h.id ? 'selected' : ''}>${esc(h.name || h.title)}</option>`).join('')}</select></label>
         <label class="field"><span>${note ? 'Lines' : 'Items'} per page</span><input class="input" type="number" min="1" max="40" inputmode="numeric" data-ch="pv-per" value="${perPageOf(L)}"></label>
       </div></div>
+      ${L.pro || note ? `<div class="card" style="padding:4px 14px">${!note ? tog('mustTop', 'Must buy on top', 'Inside each group') : ''}${tog('mustKey', 'Show what ★ means', 'A key line at the end')}</div>` : ''}
       <div id="pvStatus" class="small muted" style="text-align:center">Preparing preview…</div>
       <div class="pages" id="pages"></div>
       <button class="btn green block" data-a="exp" data-f="share">${I.share} Share as image</button>
@@ -491,7 +498,7 @@ function noteScreen(L) {
   const meta = `Note · ${lines} line${lines === 1 ? '' : 's'} · ${L.saved ? (L.dirty ? 'unsaved changes' : 'saved') : 'not saved yet'}`;
   const sw = (k, v, label, bg, fg) => `<button class="sw ${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}" aria-pressed="${n[k] === v}" style="background:${bg};color:${fg}">${label}</button>`;
   const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const ins = [['1/2', '½'], ['1/4', '¼'], ['3/4', '¾'], ['₹', '₹'], [' kg', 'kg'], [' g', 'g'], ['[ ] ', '☐'], ['* ', '★'], ['@date', 'Date']];
+  const ins = [['1/2', '½'], ['1/4', '¼'], ['3/4', '¾'], ['₹', '₹'], [' kg', 'kg'], [' g', 'g'], ['# ', '#'], ['! ', '!'], ['[ ] ', '☐'], ['* ', 'Hi'], ['@date', 'Date']];
   return `<header class="top"><img class="logo" src="${LOGO}" alt=""><button class="grow" data-a="renameList" aria-label="Rename note" style="border:0;background:none;text-align:left;padding:0;color:var(--text);min-width:0"><span class="h1t">${esc(L.name)} <span style="color:var(--dim);display:inline-block;width:14px;vertical-align:-1px">${I.pencil}</span></span><span class="sub" id="noteMeta" style="display:block">${meta}</span></button>
       <button class="ibtn gold" data-a="saveList" aria-label="Save note">${I.save}</button><button class="ibtn ghost" data-a="basketMenu" aria-label="More options">${I.more}</button></header>
     <main>
@@ -499,7 +506,7 @@ function noteScreen(L) {
       <div class="pills insbar" role="toolbar" aria-label="Quick insert">${ins.map(([v, l]) => `<button class="pill" data-ins="${esc(v)}" aria-label="Insert ${esc(l)}">${esc(l)}</button>`).join('')}</div>
       <label class="sr" for="noteText">Note text</label>
       <textarea id="noteText" class="notepad paper-${n.paperColor}" data-note="1" spellcheck="false" style="color:${INK_COLORS[n.ink]}" placeholder="Type or paste anything, one line at a time.&#10;&#10;தக்காளி - அரை கிலோ&#10;Onion 1 kg&#10;* Paracetamol 500 - after food&#10;[ ] Pay electricity bill&#10;Please call me after 6 pm.">${esc(L.text || '')}</textarea>
-      <p class="small muted" style="margin:0">Each line you type becomes a line on the page; long lines wrap. Start a line with <b>*</b> to highlight it, or <b>[ ]</b> for a tick box (<b>[x]</b> for ticked).</p>
+      <p class="small muted" style="margin:0">Each line you type becomes a line on the page; long lines wrap. Start a line with <b>#</b> for a section heading (lines under it share its colour), <b>!</b> for must-buy (★), <b>*</b> to highlight, or <b>[ ]</b> for a tick box (<b>[x]</b> ticked).</p>
       <div class="between"><span class="h2">Page view</span><label class="toggle"><input type="checkbox" data-a="notePV" ${ui.notePV ? 'checked' : ''} aria-label="Show page view while typing"><i></i></label></div>
       ${ui.notePV ? `<div class="pages" id="notePages"><div class="small muted" style="text-align:center">Drawing…</div></div>` : ''}
       <details class="card" id="noteStyle" ${ui.noteStyleOpen ? 'open' : ''}><summary class="h2" style="cursor:pointer">Page style</summary>
@@ -510,12 +517,29 @@ function noteScreen(L) {
           <div><div class="cap" style="margin-bottom:6px">Paper colour</div><div class="swatches">${sw('paperColor', 'white', 'White', '#fdfdfb', '#1b1d22')}${sw('paperColor', 'cream', 'Cream', '#fbf5e6', '#1b1d22')}${sw('paperColor', 'yellow', 'Yellow', '#fff6cf', '#1b1d22')}</div></div>
           <div><div class="cap" style="margin-bottom:6px">Numbering</div>${seg('bullets', [['none', 'None'], ['num', '1. 2. 3.'], ['dot', '•  Dots']])}</div>
           <div><div class="cap" style="margin-bottom:6px">Text size</div>${seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])}</div>
+          ${noteSections(L).length ? `<div><div class="cap" style="margin-bottom:6px">Section colours</div>${noteSections(L).map((nm, i) => { const cur = n.sectionColors[nm.toLowerCase()] || SECTION_AUTO[i % SECTION_AUTO.length]; return `<div style="margin-bottom:8px"><div class="small" style="font-weight:700;color:${INK_COLORS[cur]};margin-bottom:4px"># ${esc(nm)}</div><div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${cur === v ? 'on' : ''}" data-a="secColor" data-s="${esc(nm.toLowerCase())}" data-v="${v}" style="background:${INK_COLORS[v]};color:#fff;min-width:0;height:32px" aria-label="${l}">${cur === v ? '✓' : ''}</button>`).join('')}</div></div>`; }).join('')}</div>` : ''}
           <label class="field"><span>Signature (optional, after the last line)</span><input class="input" data-nf="sign" maxlength="80" value="${esc(n.sign)}" placeholder="e.g. — Amma, Thank you"></label>
         </div></details>
     </main>
     <div class="actionbar"><button class="btn" data-a="clearNote" ${hasContent(L) ? '' : 'disabled'}>Clear</button><button class="btn primary" style="flex:1" data-a="go" data-s="preview" id="notePreview" ${hasContent(L) ? '' : 'disabled'}>Preview &amp; share ${I.arrow}</button></div>`;
 }
+const STAR_LIST = [['darkred', 'Dark red', '#9B1C1C'], ['red', 'Red', '#c0262d'], ['gold', 'Gold', '#c8961e'], ['green', 'Green', '#17703a'], ['royal', 'Blue', '#1d46b4'], ['black', 'Black', '#1c1c1c']];
+const STAR_COLORS = Object.fromEntries(STAR_LIST.map(([k, , c]) => [k, c]));
+const groupById = id => S.groups.find(g => g.id === id);
+/* display order for Pro lists: her groups in order, then items without a group; must-buy first when asked */
+function proOrder(L) {
+  const idx = L.rows.map((r, i) => i);
+  const top = S.settings.mustTop;
+  const sortMust = a => top ? a.filter(i => L.rows[i].must).concat(a.filter(i => !L.rows[i].must)) : a;
+  const out = [];
+  for (const g of S.groups) { const a = idx.filter(i => L.rows[i].group === g.id); if (a.length) out.push({ g, items: sortMust(a) }); }
+  const rest = idx.filter(i => !groupById(L.rows[i].group));
+  if (rest.length) out.push({ g: null, items: sortMust(rest) });
+  return out;
+}
 const INK_LIST = [['blue', 'Dark blue'], ['royal', 'Blue'], ['black', 'Black'], ['red', 'Red'], ['green', 'Green'], ['violet', 'Violet'], ['maroon', 'Maroon']];
+const SECTION_AUTO = ['royal', 'red', 'green', 'violet', 'maroon', 'black'];
+const noteSections = L => String(L.text || '').split(/\r\n?|\n/).map(t => t.trim().match(/^#+\s*(.+)$/)).filter(Boolean).map(m => m[1].trim());
 const INK_COLORS = { blue: '#18215c', royal: '#1d46b4', black: '#1c1c1c', red: '#c0262d', green: '#17703a', violet: '#5b2a9e', maroon: '#7a1f2b' };
 /* live page view under the note editor */
 const NotePV = {
@@ -566,15 +590,15 @@ function fmtDate(iso, time) {
   if (same(d, y)) return 'yesterday' + t;
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + t;
 }
-function basketRow(r, i, lang, bill) {
+function basketRow(r, i, lang, bill, pro) {
   const p = prod(r.pid);
   const name = r.override || pName(p, lang);
   const sub = r.override ? pName(p, lang) : secondLine(p, lang);
   const a = amountOf(r);
   return `<div class="brow ${r.done && !bill ? 'done' : ''}" data-i="${i}">
-    <button class="handle" data-drag="${i}" aria-label="Drag to reorder ${esc(name)}">${I.grip}</button>
+    ${pro ? '<span style="width:6px"></span>' : `<button class="handle" data-drag="${i}" aria-label="Drag to reorder ${esc(name)}">${I.grip}</button>`}
     ${pic(p)}
-    <button class="info" data-a="editRow" data-i="${i}"><span class="nm">${esc(name)}</span><span class="al">${r.override ? '<span class="ov">This list only · </span>' : ''}${esc(sub)}${bill && r.rate != null ? (sub ? ' · ' : '') + esc(rateLabel(r)) : ''}</span></button>
+    <button class="info" data-a="editRow" data-i="${i}"><span class="nm">${pro && r.must ? '<span class="musttag">★ Must</span> ' : ''}${esc(name)}</span><span class="al">${r.override ? '<span class="ov">This list only · </span>' : ''}${esc(sub)}${bill && r.rate != null ? (sub ? ' · ' : '') + esc(rateLabel(r)) : ''}</span></button>
     <button class="qtyp" data-a="editRow" data-i="${i}">${esc(qtyUnits(r))}</button>
     ${bill ? (unitMismatch(r) ? `<span class="amt warn">Check unit</span>` : `<span class="amt">${a == null ? '<span class="muted small">—</span>' : esc(money(a))}</span>`)
       : `<button class="chk ${r.done ? 'on' : ''}" data-a="toggleDone" data-i="${i}" aria-label="${r.done ? 'Mark not bought' : 'Mark bought'}" aria-pressed="${!!r.done}">${I.check}</button>`}
@@ -639,6 +663,15 @@ const SETTINGS = {
     return `<div class="card"><h2 class="h2" style="margin-bottom:10px">Bill style</h2><div class="themes">${SBExport.THEMES.map(t => `<button class="${st.billTheme === t.id ? 'on' : ''}" data-a="setVal" data-k="billTheme" data-v="${t.id}" style="background:${t.swatch};color:${t.swatchInk};border-color:${t.swatchLine}">${t.name}</button>`).join('')}</div></div>
     <div class="card"><h2 class="h2">Pen colour</h2><p class="small muted" style="margin:4px 0 10px">Ink for the handwritten styles (Notebook and Pastel Pink). Each list can also pick its own on the Preview screen.</p>
       <div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${st.billInk === v ? 'on' : ''}" data-a="setVal" data-k="billInk" data-v="${v}" aria-pressed="${st.billInk === v}" style="background:${INK_COLORS[v]};color:#fff">${l}</button>`).join('')}</div></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px"><h2 class="h2">★ Pro mode</h2>
+      <p class="small muted" style="margin:0">Pro lists have your own groups and must-buy items. In notes, start a line with <b>!</b> for must-buy and <b>#</b> for a section heading.</p>
+      ${tog('proDefault', 'Start new lists in Pro mode', '')}
+      <div><div class="cap" style="margin-bottom:6px">Star colour</div><div class="swatches">${STAR_LIST.map(([v, l, c]) => `<button class="sw ${st.starColor === v ? 'on' : ''}" data-a="setVal" data-k="starColor" data-v="${v}" style="background:${c};color:#fff">★ ${l}</button>`).join('')}</div></div>
+      <div><div class="cap" style="margin-bottom:6px">Must-buy pen colour (items without a group)</div><div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${st.mustInk === v ? 'on' : ''}" data-a="setVal" data-k="mustInk" data-v="${v}" style="background:${INK_COLORS[v]};color:#fff">${l}</button>`).join('')}</div></div>
+      ${tog('mustTop', 'Must buy on top', 'Must-buy items first inside each group')}
+      ${tog('mustKey', 'Show what ★ means', 'A key line at the end of the list')}
+      <label class="field"><span>Key line text (after the ★)</span><input class="input" data-ch="set-keyText" maxlength="60" value="${esc(st.keyText)}"></label>
+      <button class="btn block" data-a="manageGroups">My groups (${S.groups.length})</button></div>
     <div class="card"><h2 class="h2" style="margin-bottom:10px">Bill font</h2><div class="fontpick">
       <button class="${st.font === 'Font1' ? 'on' : ''}" data-a="setVal" data-k="font" data-v="Font1"><span class="aa" style="font-family:'SB Font1'">Aa</span><small>Font 1</small></button>
       <button class="${st.font === 'Font2' ? 'on' : ''}" data-a="setVal" data-k="font" data-v="Font2"><span class="aa" style="font-family:'SB Font2'">Aa</span><small>Font 2</small></button>
@@ -830,6 +863,8 @@ function openQty(pid, index) {
       ${showPrice ? `<div class="grid2"><label class="field"><span>Rate ${bill ? '' : '(optional)'}</span><span class="row" style="gap:6px"><input id="rIn" class="input" inputmode="decimal" placeholder="₹" value="${w.rate != null ? w.rate / 100 : ''}" style="flex:1"><span class="small muted" style="white-space:nowrap">/ ${esc(rateUnits[0])}</span></span></label>
         <label class="field"><span>Amount ${w.amt != null ? '(typed)' : ''}</span><input id="aIn" class="input" inputmode="decimal" placeholder="${a != null && w.amt == null ? esc(money(a)) : '₹'}" value="${w.amt != null ? w.amt / 100 : ''}" style="font-weight:800;color:var(--green)"></label></div>
         ${unitMismatch(w) ? `<div class="small" style="color:var(--red)">The rate is per ${esc(w.rateUnit)} but the quantity is in ${esc(w.unit)}. Type the amount, or change the unit.</div>` : `<div class="amountbox">${a != null ? esc(money(a)) : '₹ —'}<span class="small" style="margin-left:auto;font-weight:600;color:var(--dim)">${a != null && w.amt == null ? esc(qtyUnits(w)) + ' × ' + esc(rateLabel(w)) : w.amt != null ? 'Amount typed by you' : 'Type a rate or amount'}</span></div>`}` : ''}
+ ${L0.pro ? `<div class="set-row" style="min-height:48px"><span><span class="lbl" style="font-weight:700">★ Must buy</span><br><span class="hint">Printed with a star in the must-buy colour</span></span><label class="toggle"><input type="checkbox" id="mIn" ${w.must ? 'checked' : ''} aria-label="Must buy"><i></i></label></div>
+      <div><div class="cap" style="margin-bottom:6px">Group</div><div class="uchips"><button data-q="grp" data-g="" class="${!w.group ? 'on' : ''}">None</button>${S.groups.map(g => `<button data-q="grp" data-g="${esc(g.id)}" class="${w.group === g.id ? 'on' : ''}" style="${w.group === g.id ? '' : 'border-color:' + (INK_COLORS[g.ink] || '#888') + ';color:' + (INK_COLORS[g.ink] || 'inherit')}">${esc(g.name)}</button>`).join('')}<button data-q="newGrp" style="border-style:dashed">+ New group</button></div></div>` : ''}
       <label class="field"><span>Show as (this list only)</span><input id="oIn" class="input" maxlength="60" value="${esc(w.override || '')}" placeholder="e.g. ${esc(p.names.c1 || 'Nattu ' + (p.names.tanglish || p.names.en))}"></label>
       <div class="row" style="padding-top:2px">${existing ? `<button class="btn danger" data-q="remove">Remove</button>` : `<button class="btn" data-q="cancel">Cancel</button>`}<button class="btn primary" style="flex:1" data-q="ok">${existing ? 'Update' : 'Add to basket'}</button></div>`;
   };
@@ -838,6 +873,7 @@ function openQty(pid, index) {
     const r = $('#rIn', L.el); if (r) { const v = parseMoney(r.value); w.rate = v === null ? null : isNaN(v) ? w.rate : v; w.rateUnit = defRateUnit(w.unit); }
     const a = $('#aIn', L.el); if (a) { const v = parseMoney(a.value); w.amt = v === null ? null : isNaN(v) ? w.amt : v; }
     const o = $('#oIn', L.el); if (o) w.override = o.value.trim().slice(0, 60);
+    const mi = $('#mIn', L.el); if (mi) w.must = mi.checked;
   };
   const redraw = () => { const y = L.el.firstElementChild.scrollTop; L.el.firstElementChild.innerHTML = '<div class="grab"></div>' + html(); L.el.firstElementChild.scrollTop = y; };
   L = openLayer(html());
@@ -854,6 +890,8 @@ function openQty(pid, index) {
     readInputs();
     const k = b.dataset.q;
     if (k === 'fav') { p.fav = !p.fav; persist(); redraw(); return; }
+    if (k === 'grp') { w.group = b.dataset.g || null; redraw(); return; }
+    if (k === 'newGrp') { const g = await newGroup(); if (g) { w.group = g.id; redraw(); } return; }
     if (k === 'minus' || k === 'plus') {
       const step = w.unit === 'kg' ? 0.25 : w.unit === 'g' ? 50 : 1;
       let v = w.qty + (k === 'plus' ? step : -step);
@@ -884,8 +922,42 @@ function openQty(pid, index) {
       if ($('#aIn', L.el) && isNaN(parseMoney($('#aIn', L.el).value))) { toast('Amount must be a number'); return; }
       w.qty = w.unit === 'g' ? Math.round(qv) : qv;
       if (w.unit === 'kg' && w.qty >= 50 && Number.isInteger(w.qty)) { w.unit = 'g'; toast(`Taken as ${w.qty} g`); }
-      upsertRow(pid, { qty: w.qty, unit: w.unit, rate: w.rate, rateUnit: w.rateUnit, amt: w.amt, override: w.override }, index);
+      upsertRow(pid, { qty: w.qty, unit: w.unit, rate: w.rate, rateUnit: w.rateUnit, amt: w.amt, override: w.override, must: !!w.must, group: w.group || null }, index);
       closeLayer(); refreshKeepScroll(); if (!existing) toast('Added ' + pName(p, lang));
+    }
+  });
+}
+
+/* ---------- Pro mode groups ---------- */
+async function newGroup() {
+  const name = await dialog({ title: 'New group', msg: 'For example Sambar, Guests, Weekly, Festival.', input: { placeholder: 'Group name', max: 30 }, ok: 'Add' });
+  if (!name) return null;
+  const used = S.groups.map(g => g.ink), auto = ['royal', 'red', 'green', 'violet', 'maroon', 'black', 'blue']; const free = auto.find(k => !used.includes(k)) || auto[S.groups.length % auto.length];
+  const g = { id: uid('g'), name: name.slice(0, 30), ink: free }; S.groups.push(g); persist(); return g;
+}
+function manageGroups() {
+  let L;
+  const html = () => `<h3>My groups</h3><p class="small muted" style="margin:0">Groups appear as headings on Pro lists, in this order. Each group's items print in its pen colour.</p>
+    ${S.groups.length ? S.groups.map((g, i) => `<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px">
+      <div class="row"><input class="input" data-gname="${esc(g.id)}" value="${esc(g.name)}" maxlength="30" style="flex:1;color:${INK_COLORS[g.ink]};font-weight:700" aria-label="Group name">
+        <button class="ibtn" data-g="up" data-id="${esc(g.id)}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button class="ibtn" data-g="down" data-id="${esc(g.id)}" aria-label="Move down" ${i < S.groups.length - 1 ? '' : 'disabled'}>↓</button><button class="ibtn" data-g="del" data-id="${esc(g.id)}" aria-label="Delete group" style="color:var(--red)">✕</button></div>
+      <div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${g.ink === v ? 'on' : ''}" data-g="ink" data-id="${esc(g.id)}" data-v="${v}" style="background:${INK_COLORS[v]};color:#fff;min-width:0;height:34px" aria-label="${l}">${g.ink === v ? '✓' : ''}</button>`).join('')}</div></div>`).join('') : '<p class="small muted">No groups yet.</p>'}
+    <div class="row"><button class="btn" data-g="add">${I.plus} New group</button><button class="btn primary" style="flex:1" data-g="close">Done</button></div>`;
+  const redraw = () => { const box = L.el.firstElementChild; const y = box.scrollTop; box.innerHTML = '<div class="grab"></div>' + html(); box.scrollTop = y; };
+  L = openLayer(html(), { onClose: () => refreshKeepScroll() });
+  L.el.addEventListener('change', e => { const id = e.target.dataset.gname; if (!id) return; const g = groupById(id); const v = e.target.value.trim().slice(0, 30); if (g && v) { g.name = v; persist(); } });
+  L.el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    const k = b.dataset.g, g = groupById(b.dataset.id), i = S.groups.indexOf(g);
+    if (k === 'close') { closeLayer(); return; }
+    if (k === 'add') { if (await newGroup()) redraw(); return; }
+    if (k === 'ink' && g) { g.ink = b.dataset.v; persist(); redraw(); return; }
+    if ((k === 'up' && i > 0) || (k === 'down' && i < S.groups.length - 1)) { const j = k === 'up' ? i - 1 : i + 1; [S.groups[i], S.groups[j]] = [S.groups[j], S.groups[i]]; persist(); redraw(); return; }
+    if (k === 'del' && g) {
+      if (!(await dialog({ title: `Delete “${g.name}”?`, msg: 'Items in this group move to “Others”. Nothing else is deleted.', ok: 'Delete', danger: true }))) return;
+      S.groups = S.groups.filter(x => x !== g);
+      [S.current, ...S.lists].forEach(l => (l.rows || []).forEach(r => { if (r.group === g.id) r.group = null; }));
+      persist(); redraw();
     }
   });
 }
@@ -1056,7 +1128,8 @@ function listPayload(list) {
   const l = clone(list); delete l.dirty;
   const usedProfiles = S.profiles.filter(p => !p.builtin);
   const h = S.headers.find(x => x.id === (l.headerId || S.settings.headerId));
-  return envelope('list', { list: l, products: clone(productsFor([l])), profiles: usedProfiles, header: h ? clone(h) : null });
+  const groups = S.groups.filter(g => (l.rows || []).some(r => r.group === g.id));
+  return envelope('list', { list: l, products: clone(productsFor([l])), profiles: usedProfiles, header: h ? clone(h) : null, groups: clone(groups) });
 }
 async function exportData(kind) {
   let env, name;
@@ -1094,13 +1167,13 @@ function cleanRow(r) {
   const qty = Number(r.qty); if (!Number.isFinite(qty) || qty <= 0 || qty > 100000) return null;
   const unit = typeof r.unit === 'string' && r.unit.trim() ? r.unit.trim().slice(0, 16) : 'kg';
   const num = v => Number.isFinite(v) && v >= 0 && v <= 1e9 ? Math.round(v) : null;
-  return { pid: String(r.pid || ''), qty, unit, rate: num(r.rate), rateUnit: typeof r.rateUnit === 'string' ? r.rateUnit.slice(0, 16) : defRateUnit(unit), amt: num(r.amt), override: typeof r.override === 'string' ? r.override.slice(0, 60) : '', done: !!r.done };
+  return { pid: String(r.pid || ''), qty, unit, rate: num(r.rate), rateUnit: typeof r.rateUnit === 'string' ? r.rateUnit.slice(0, 16) : defRateUnit(unit), amt: num(r.amt), override: typeof r.override === 'string' ? r.override.slice(0, 60) : '', done: !!r.done, must: !!r.must, group: typeof r.group === 'string' ? r.group.slice(0, 40) : null };
 }
 function cleanList(l) {
   if (!l || typeof l !== 'object') return null;
   if (!Array.isArray(l.rows)) { if (l.mode !== 'note') return null; l = Object.assign({}, l, { rows: [] }); }
   const num = v => Number.isFinite(v) && v >= 0 && v <= 1e9 ? Math.round(v) : 0;
-  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: ['bill', 'note'].includes(l.mode) ? l.mode : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), text: typeof l.text === 'string' ? l.text.slice(0, 20000) : '', note: l.mode === 'note' ? noteOpts(l) : undefined, lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, ink: SBExport.INKS[l.ink] ? l.ink : null, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
+  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: ['bill', 'note'].includes(l.mode) ? l.mode : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), text: typeof l.text === 'string' ? l.text.slice(0, 20000) : '', note: l.mode === 'note' ? noteOpts(l) : undefined, lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, ink: SBExport.INKS[l.ink] ? l.ink : null, pro: !!l.pro, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
 }
 /* merge incoming products; returns id remap (incoming id -> local id) */
 function mergeProducts(incoming, { overwrite = false } = {}) {
@@ -1127,6 +1200,18 @@ function mergeProducts(incoming, { overwrite = false } = {}) {
   }
   return { map, added, updated };
 }
+/* groups arriving in a shared list: reuse a local group with the same name, otherwise add it */
+function mergeGroups(list) {
+  const m = new Map();
+  for (const g of Array.isArray(list) ? list : []) {
+    if (!g || typeof g.name !== 'string' || !g.name.trim()) continue;
+    const name = g.name.trim().slice(0, 30);
+    let local = S.groups.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!local) { local = { id: uid('g'), name, ink: INK_COLORS[g.ink] ? g.ink : 'blue' }; S.groups.push(local); }
+    m.set(String(g.id), local.id);
+  }
+  return m;
+}
 function mergeProfiles(list) {
   for (const pr of list || []) {
     if (!pr || typeof pr.key !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(pr.key)) continue;
@@ -1150,6 +1235,7 @@ async function handleImport(env) {
     mergeProfiles(d.profiles);
     const { map } = mergeProducts(prods);
     l.rows.forEach(r => { r.pid = map.get(r.pid) || r.pid; });
+    const gmap = mergeGroups(d.groups); l.rows.forEach(r => { r.group = r.group ? gmap.get(r.group) || null : null; });
     l.rows = l.rows.filter(r => prod(r.pid));
     if (d.header && d.header.title) {
       const h = Object.assign(defaultHeader(), { name: String(d.header.name || 'Imported').slice(0, 40), title: String(d.header.title).slice(0, 60), details: String(d.header.details || '').slice(0, 400), footer: String(d.header.footer || '').slice(0, 80), showDate: d.header.showDate !== false, align: d.header.align === 'left' ? 'left' : 'center', titleStyle: d.header.titleStyle === 'single' ? 'single' : 'multi', titleColor: /^#[0-9a-f]{6}$/i.test(d.header.titleColor || '') ? d.header.titleColor : '#1f4fa8', logo: cleanImageData(d.header.logo), id: uid('h') });
@@ -1205,9 +1291,10 @@ const Preview = {
     const L = S.current;
     const header = S.headers.find(h => h.id === (L.headerId || S.settings.headerId)) || S.headers[0];
     const lang = langOf();
-    const rows = L.rows.map(r => { const p = prod(r.pid); return { name: r.override || pName(p, lang), en: p ? p.names.en : '', img: art(p), qtyText: S.settings.qtyStyle === 'words' ? qtyWords(r) : qtyUnits(r), qty: r.qty, unit: r.unit, rate: r.rate, rateUnit: r.rateUnit || defRateUnit(r.unit), amount: amountOf(r), done: !!r.done }; });
+    const rows = L.rows.map(r => { const p = prod(r.pid); return { must: !!(L.pro && r.must), group: L.pro ? r.group || null : null, name: r.override || pName(p, lang), en: p ? p.names.en : '', img: art(p), qtyText: S.settings.qtyStyle === 'words' ? qtyWords(r) : qtyUnits(r), qty: r.qty, unit: r.unit, rate: r.rate, rateUnit: r.rateUnit || defRateUnit(r.unit), amount: amountOf(r), done: !!r.done }; });
     const t = totals(L);
-    return { rows, text: L.text || '', note: isNote(L) ? noteOpts(L) : null, ink: L.ink || S.settings.billInk, header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: perPageOf(L), subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
+    const st = S.settings;
+    return { pro: !!L.pro && !isNote(L), groups: S.groups.map(g => ({ id: g.id, name: g.name, color: INK_COLORS[g.ink] || INK_COLORS.blue })), must: { ink: INK_COLORS[st.mustInk] || INK_COLORS.red, star: STAR_COLORS[st.starColor] || STAR_COLORS.darkred, key: !!st.mustKey, keyText: st.keyText, top: !!st.mustTop }, rows, text: L.text || '', note: isNote(L) ? noteOpts(L) : null, ink: L.ink || S.settings.billInk, header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: perPageOf(L), subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
   },
   async refresh() {
     const my = ++this.token; const box = $('#pages'), st = $('#pvStatus');
@@ -1303,6 +1390,9 @@ const A = {
     if (n) { S.current.name = n.slice(0, 80); touch(); if (S.current.saved) { const i = S.lists.findIndex(l => l.id === S.current.id); if (i >= 0) { S.lists[i].name = S.current.name; } } refreshKeepScroll(); }
   },
   saveList: () => saveCurrent(false),
+  secColor(el) { const n = noteOpts(S.current); n.sectionColors[el.dataset.s] = el.dataset.v; S.current.note = n; touch(); refreshKeepScroll(); },
+  togglePro() { S.current.pro = !S.current.pro; touch(); refreshKeepScroll(); if (S.current.pro && !S.groups.length) toast('Tip: tap an item to mark Must buy or add a group'); },
+  manageGroups: () => manageGroups(),
   noteSet(el) { S.current.note = Object.assign(noteOpts(S.current), { [el.dataset.k]: el.dataset.v }); touch(); refreshKeepScroll(); },
   async clearNote() { if (await dialog({ title: 'Clear the note?', msg: 'All the text will be removed. Saved copies are not affected.', ok: 'Clear', danger: true })) { S.current.text = ''; touch(); refreshKeepScroll(); } },
   async basketMenu() {
@@ -1411,7 +1501,7 @@ function insertInNote(v) {
   const ta = $('#noteText'); if (!ta) return;
   if (v === '@date') v = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const st = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? st;
-  if (v.endsWith(' ') && v.length <= 4 && /[\[*]/.test(v[0])) { const ls = ta.value.lastIndexOf('\n', st - 1) + 1; ta.setRangeText(v, ls, ls, 'end'); }
+  if (v.endsWith(' ') && v.length <= 4 && /[\[*#!]/.test(v[0])) { const ls = ta.value.lastIndexOf('\n', st - 1) + 1; ta.setRangeText(v, ls, ls, 'end'); }
   else { const prev = ta.value.slice(0, st).slice(-1); if (prev && /[^\s(]/.test(prev) && /^[0-9₹A-Za-z]/.test(v) && !/^₹/.test(v) || (prev && /[^\s]/.test(prev) && /^\d+ /.test(v))) v = ' ' + v; ta.setRangeText(v, st, en, 'end'); }
   ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -1454,9 +1544,10 @@ document.addEventListener('change', e => {
   if (e.target.dataset.a === 'notePV') { ui.notePV = e.target.checked; refreshKeepScroll(); return; }
   const k = e.target.dataset.ch; if (!k) return;
   const v = e.target.value;
-  if (k.startsWith('tog-')) { S.settings[k.slice(4)] = e.target.checked; if (k === 'tog-pinch') applyPinch(); persist(); return; }
+  if (k.startsWith('tog-')) { S.settings[k.slice(4)] = e.target.checked; if (k === 'tog-pinch') applyPinch(); persist(); if (ui.screen === 'preview') Preview.refresh(); else if (k === 'tog-mustTop' && ui.screen === 'basket') refreshKeepScroll(); if (ui.notePV) NotePV.schedule(50); return; }
   if (k === 'set-second') S.settings.second = v;
   else if (k === 'set-defaultUnit') S.settings.defaultUnit = v;
+  else if (k === 'set-keyText') S.settings.keyText = v.trim().slice(0, 60) || '= must buy, others if available';
   else if (k === 'set-font') { if (v) S.settings.font = v; }
   else if (k === 'pv-per' && isNote(S.current)) { const n = Math.round(+v); S.settings.notePerPage = Number.isFinite(n) ? Math.max(1, Math.min(40, n)) : 18; e.target.value = S.settings.notePerPage; }
   else if (k === 'set-perPage' || k === 'pv-per') { const n = Math.round(+v); S.settings.perPage = Number.isFinite(n) ? Math.max(1, Math.min(40, n)) : 12; e.target.value = S.settings.perPage; }

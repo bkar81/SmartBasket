@@ -78,7 +78,9 @@ const SBExport = (() => {
   }
   /* turn typed text into page rows: numbering, * highlight, [ ] tick boxes, hanging indent for wrapped lines */
   function noteRows(ctx, fam, o, x0, size) {
-    const n = o.note || {}; const rows = []; let num = 0;
+    const n = o.note || {}; const rows = []; let num = 0, section = null;
+    const pal = ['#1d46b4', '#c0262d', '#17703a', '#5b2a9e', '#7a1f2b', '#1c1c1c', '#b0610a'];
+    const secColors = n.sectionColors || {}; let secIdx = 0;
     setFont(ctx, fam, size);
     const lines = String(o.text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
     for (let raw of lines) {
@@ -86,6 +88,15 @@ const SBExport = (() => {
       if (!raw.trim()) { rows.push({ text: '' }); continue; }
       let hl = false, box = null, t = raw;
       const lead = t.match(/^\s*/)[0]; t = t.slice(lead.length);
+      const hm = t.match(/^#+\s*(.*)$/);
+      if (hm && hm[1].trim()) {
+        const name = hm[1].trim(); const key = name.toLowerCase();
+        const color = INKS[secColors[key]] || pal[secIdx++ % pal.length];
+        section = { name, color }; num = 0;
+        rows.push({ head: true, text: name, color, tx: x0 }); continue;
+      }
+      let must = false;
+      if (/^!\s*/.test(t)) { must = true; t = t.replace(/^!\s*/, ''); }
       if (/^\*\s*/.test(t)) { hl = true; t = t.replace(/^\*\s*/, ''); }
       const bm = t.match(/^\[( |x|X|✓)?\]\s*/);
       if (bm) { box = bm[1] && bm[1].trim() ? 'done' : 'empty'; t = t.slice(bm[0].length); }
@@ -93,12 +104,48 @@ const SBExport = (() => {
       if (!box && n.bullets === 'num') pre = (++num) + '. ';
       else if (!box && n.bullets === 'dot') pre = '•  ';
       const indent = ctx.measureText(lead).width;
-      const preW = box ? size * 0.95 : (pre ? ctx.measureText(pre).width : 0);
+      const starW = must ? size * 0.8 : 0;
+      const preW = (box ? size * 0.95 : (pre ? ctx.measureText(pre).width : 0)) + starW;
       const parts = wrapLine(ctx, fam, t, W - x0 - indent - preW - 40, size);
-      parts.forEach((p, i) => rows.push({ text: p, pre: i ? '' : pre, box: i ? null : box, hl, tx: x0 + indent + preW, px: x0 + indent }));
+      const color = section ? section.color : must ? (o.must && o.must.ink) : null;
+      parts.forEach((p, i) => rows.push({ text: p, pre: i ? '' : pre, box: i ? null : box, hl, must: must && !i, color, section: section && section.name, tx: x0 + indent + preW, px: x0 + indent, sx: x0 + indent + preW - starW }));
     }
-    while (rows.length && !rows[rows.length - 1].text && !rows[rows.length - 1].box) rows.pop();
+    while (rows.length && !rows[rows.length - 1].text && !rows[rows.length - 1].box && !rows[rows.length - 1].head) rows.pop();
     return rows.length ? rows : [{ text: '' }];
+  }
+  /* five-point star drawn as a shape, so it looks the same in every font */
+  function drawStar(ctx, cx, cy, R, color) {
+    ctx.save(); ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? R * .45 : R; const a = -Math.PI / 2 + i * Math.PI / 5; ctx[i ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  /* Pro mode for lists: her own groups with headings and colours, must-buy items first if asked */
+  function proEntries(o) {
+    const groups = (o.groups || []); const ids = new Set(groups.map(g => g.id));
+    const top = o.must && o.must.top;
+    const order = arr => top ? arr.filter(r => r.must).concat(arr.filter(r => !r.must)) : arr;
+    const grouped = o.rows.some(r => r.group && ids.has(r.group));
+    if (!grouped) return order(o.rows).map(r => Object.assign({}, r, { color: r.must ? o.must.ink : null }));
+    const out = [];
+    for (const g of groups) {
+      const items = o.rows.filter(r => r.group === g.id); if (!items.length) continue;
+      out.push({ head: true, text: g.name, color: g.color });
+      order(items).forEach(r => out.push(Object.assign({}, r, { color: g.color, section: g.name })));
+    }
+    const rest = o.rows.filter(r => !r.group || !ids.has(r.group));
+    if (rest.length) { out.push({ head: true, text: 'Others', color: null }); order(rest).forEach(r => out.push(Object.assign({}, r, { color: r.must ? o.must.ink : null, section: 'Others' }))); }
+    return out;
+  }
+  /* split into pages; headings repeat with “(contd.)” when a section runs onto the next page */
+  function paginateEntries(entries, per, countHeads) {
+    per = Math.max(1, per | 0); const pages = []; let cur = [], n = 0, lastHead = null;
+    for (const e of entries) {
+      if (e.head) { lastHead = e; if (countHeads) { if (n >= per) { pages.push(cur); cur = []; n = 0; } n++; } cur.push(e); continue; }
+      if (n >= per) { pages.push(cur); cur = []; n = 0; if (lastHead && e.section) { cur.push(Object.assign({}, lastHead, { contd: true })); if (countHeads) n++; } }
+      cur.push(e); n++;
+    }
+    pages.push(cur);
+    return pages.filter((p, i) => p.length || i === 0).map(p => { while (p.length > 1 && p[p.length - 1].head) p.pop(); return p; });
   }
   /* wrap one typed line to the page width; very long words are broken by letter */
   function wrapLine(ctx, fam, text, maxW, size) {
@@ -140,7 +187,11 @@ const SBExport = (() => {
       o = Object.assign({}, o, { _note: { LH: sz.LH, size: sz.size, x0 }, header: { title: String(n.title || '').trim(), details: '', footer: '', showDate: n.showDate !== false, align: 'center', titleStyle: 'multi', logo: '' } });
       rows = noteRows(document.createElement('canvas').getContext('2d'), fam, o, x0, sz.size);
     }
-    const pages = paginate(rows, o.perPage);
+    let pages;
+    if (o.mode === 'note') pages = paginateEntries(rows, o.perPage, true);
+    else if (o.pro) { rows = proEntries(o); pages = paginateEntries(rows, o.perPage, false); }
+    else pages = paginate(rows, o.perPage);
+    o = Object.assign({}, o, { _hasMust: rows.some(r => r.must) });
     const imgs = new Map();
     await Promise.all([...new Set((o.mode === 'note' ? [] : o.rows).map(r => r.img).concat(o.header.logo ? [o.header.logo] : []))].map(async s => imgs.set(s, await loadImage(s))));
     const out = [];
@@ -162,7 +213,8 @@ const SBExport = (() => {
     details.forEach((d, i) => slots.push({ t: 'detail', text: d, last: i === details.length - 1 }));
     if (dateStr) slots.push({ t: 'date' });
     if (th.kind === 'table') slots.push({ t: 'gap' });
-    rows.forEach(r => slots.push(o.mode === 'note' ? { t: 'line', r } : { t: 'item', r }));
+    rows.forEach(r => slots.push(r.head ? { t: 'ghead', r } : o.mode === 'note' ? { t: 'line', r } : { t: 'item', r }));
+    const keyOn = o._hasMust && o.must && o.must.key && last;
     if (o.mode === 'note' && last && o.note && String(o.note.sign || '').trim()) slots.push({ t: 'gapline' }, { t: 'sign' });
     if (bill) {
       const pageSum = rows.reduce((a, r) => a + (r.amount || 0), 0);
@@ -174,6 +226,7 @@ const SBExport = (() => {
         slots.push({ t: 'total' });
       }
     } else if (last && o.mode !== 'note') slots.push({ t: 'count' });
+    if (keyOn) slots.push({ t: 'key' });
     if (h.footer) slots.push({ t: 'footer' });
     if (pageCount > 1) slots.push({ t: 'page' });
     const lines = slots.reduce((a, s) => a + (s.n || 1), 0);
@@ -236,10 +289,25 @@ const SBExport = (() => {
           ctx.strokeStyle = th.ink; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bs, bs);
           if (r.box === 'done') { ctx.beginPath(); ctx.moveTo(bx + bs * .18, by + bs * .52); ctx.lineTo(bx + bs * .42, by + bs * .78); ctx.lineTo(bx + bs * .86, by + bs * .2); ctx.stroke(); }
         }
-        ctx.fillStyle = th.ink;
+        ctx.fillStyle = r.color && th.kind === 'note' ? r.color : th.ink;
         if (r.pre) ctx.fillText(r.pre, r.px, base);
+        if (r.must) drawStar(ctx, r.sx + size * .34, base - size * .32, size * .3, o.must.star);
         if (r.text) ctx.fillText(r.text, tx, base);
         if (th.kind === 'table') { ctx.strokeStyle = th.rule; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + .5); ctx.lineTo(W - M, y + .5); ctx.stroke(); }
+      } else if (s.t === 'ghead') {
+        const r = s.r, note = o.mode === 'note';
+        const size = (note ? (o._note ? o._note.size : NOTE_SIZE) : 46) + 4;
+        const x = note ? (o._note ? o._note.x0 : NOTE_X) : M + 4;
+        const col = (th.kind === 'note' || th.id !== 'dark') && r.color ? r.color : th.accent;
+        const txt = r.text + (r.contd ? ' (contd.)' : '');
+        const f = fit(ctx, fam, txt, W - x - 40, size, 28);
+        ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(f.text, x, base);
+        const tw = ctx.measureText(f.text).width; underline(ctx, x - 2, x + tw + 4, base + 10, col, 3);
+      } else if (s.t === 'key') {
+        const note = o.mode === 'note', x = note ? (o._note ? o._note.x0 : NOTE_X) : textX;
+        drawStar(ctx, x + 14, base - 14, 15, o.must.star);
+        const f = fit(ctx, fam, String(o.must.keyText || '= must buy'), W - x - 70, 36, 24);
+        setFont(ctx, fam, f.size); ctx.fillStyle = th.soft; ctx.textAlign = 'left'; ctx.fillText(f.text, x + 38, base);
       } else if (s.t === 'sign') {
         const size = (o._note ? o._note.size : NOTE_SIZE) + 4;
         const f = fit(ctx, fam, String(o.note.sign).trim(), W - 2 * M, size, 28);
@@ -247,19 +315,21 @@ const SBExport = (() => {
       } else if (s.t === 'item') {
         const r = s.r; const im = imgs.get(r.img);
         drawImageIn(ctx, im, picX, y - LH + 2, picW, LH);
-        ctx.fillStyle = th.ink;
+        ctx.fillStyle = r.color && th.kind === 'note' ? r.color : th.ink;
+        const sOff = r.must ? 44 : 0;
+        if (r.must) drawStar(ctx, textX + 17, base - 17, 16, o.must.star);
         if (th.kind === 'note') {
           const parts = [r.name, r.qtyText]; if (bill && r.amount != null) parts.push(o.money(r.amount));
-          const f = fit(ctx, fam, parts.join(' - '), W - textX - 30, 52, 28);
-          ctx.fillText(f.text, textX, base);
+          const f = fit(ctx, fam, parts.join(' - '), W - textX - sOff - 30, 52, 28);
+          ctx.fillText(f.text, textX + sOff, base);
         } else {
           const amtX = W - M, qtyRight = bill ? W - 250 : W - M;
           setFont(ctx, fam, 40); ctx.textAlign = 'right';
           const qf = fit(ctx, fam, r.qtyText, 230, 40, 26); ctx.fillStyle = th.soft; ctx.fillText(qf.text, qtyRight, base);
           setFont(ctx, fam, qf.size); const qw = ctx.measureText(qf.text).width;
           if (bill) { const af = fit(ctx, fam, r.amount != null ? o.money(r.amount) : '—', 200, 42, 26); ctx.fillStyle = th.ink; ctx.fillText(af.text, amtX, base); }
-          ctx.textAlign = 'left'; ctx.fillStyle = th.ink;
-          const nf = fit(ctx, fam, r.name, qtyRight - qw - 30 - textX, 44, 26); ctx.fillText(nf.text, textX, base);
+          ctx.textAlign = 'left'; ctx.fillStyle = r.color && th.id !== 'dark' ? r.color : th.ink;
+          const nf = fit(ctx, fam, r.name, qtyRight - qw - 30 - textX - sOff, 44, 26); ctx.fillText(nf.text, textX + sOff, base);
           ctx.strokeStyle = th.rule; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + .5); ctx.lineTo(W - M, y + .5); ctx.stroke();
         }
       } else if (s.t === 'sum') {
