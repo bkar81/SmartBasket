@@ -139,6 +139,13 @@ textarea.input{resize:vertical;min-height:90px;line-height:1.4}
 .badge2.shop{background:rgba(91,143,217,.16);color:#8fb6ee}
 [data-theme="light"] .badge2.shop{color:#2856a3}
 .badge2.bill{background:var(--accent-soft);color:var(--accent-text)}
+.badge2.note{background:rgba(201,61,109,.16);color:#e985a8}
+[data-theme="light"] .badge2.note{color:#a8264a}
+.act.wide{grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;gap:14px}
+.act.wide svg{color:var(--accent-text);flex-shrink:0}
+.notepad{width:100%;min-height:360px;resize:none;border:1px solid var(--border);border-radius:16px;padding:6px 16px 16px;outline:0;color:#18215c;background-color:#fdfdf7;background-image:repeating-linear-gradient(transparent 0 37px,#d9e2ee 37px 38px);background-attachment:local;font-size:22px;line-height:38px;overflow:hidden}
+.notepad:focus{border-color:var(--accent)}
+.notepad::placeholder{color:#8b93a8}
 .badge2.tpl{background:var(--green-soft);color:var(--green)}
 /* basket */
 .rows{display:flex;flex-direction:column}

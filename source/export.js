@@ -67,6 +67,27 @@ const SBExport = (() => {
     ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x1, y); ctx.quadraticCurveTo((x1 + x2) / 2, y + 5, x2, y - 2); ctx.stroke(); ctx.restore();
   }
+  const NOTE_X = 70, NOTE_SIZE = 48;
+  /* wrap one typed line to the page width; very long words are broken by letter */
+  function wrapLine(ctx, fam, text, maxW, size) {
+    setFont(ctx, fam, size);
+    if (!text.trim()) return [''];
+    if (ctx.measureText(text).width <= maxW) return [text];
+    const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+    const letters = w => seg ? [...seg.segment(w)].map(x => x.segment) : [...w];
+    const out = []; let cur = '';
+    for (const tok of text.split(/(\s+)/)) {
+      if (!tok) continue;
+      const test = cur + tok;
+      if (ctx.measureText(test).width <= maxW) { cur = test; continue; }
+      if (cur.trim()) { out.push(cur.replace(/\s+$/, '')); cur = ''; }
+      if (/^\s+$/.test(tok)) continue;
+      if (ctx.measureText(tok).width <= maxW) { cur = tok; continue; }
+      for (const ch of letters(tok)) { if (ctx.measureText(cur + ch).width > maxW && cur) { out.push(cur); cur = ''; } cur += ch; }
+    }
+    if (cur.trim()) out.push(cur.replace(/\s+$/, ''));
+    return out.length ? out : [''];
+  }
   function paginate(rows, per) {
     per = Math.max(1, per | 0); const pages = [];
     for (let i = 0; i < rows.length; i += per) pages.push(rows.slice(i, i + per));
@@ -77,9 +98,18 @@ const SBExport = (() => {
     await loadFonts(o.font);
     const th = THEMES.find(t => t.id === o.theme) || THEMES[0];
     const fam = family(o.font);
-    const pages = paginate(o.rows, o.perPage);
+    let rows = o.rows;
+    if (o.mode === 'note') {
+      /* free text: every typed line becomes one or more ruled lines (long lines wrap) */
+      const m = document.createElement('canvas').getContext('2d');
+      rows = [];
+      String(o.text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n').forEach(line => wrapLine(m, fam, line.replace(/\s+$/, ''), W - NOTE_X - 40, NOTE_SIZE).forEach(t => rows.push({ text: t })));
+      while (rows.length && !rows[rows.length - 1].text) rows.pop();
+      if (!rows.length) rows = [{ text: '' }];
+    }
+    const pages = paginate(rows, o.perPage);
     const imgs = new Map();
-    await Promise.all([...new Set(o.rows.map(r => r.img).concat(o.header.logo ? [o.header.logo] : []))].map(async s => imgs.set(s, await loadImage(s))));
+    await Promise.all([...new Set((o.mode === 'note' ? [] : o.rows).map(r => r.img).concat(o.header.logo ? [o.header.logo] : []))].map(async s => imgs.set(s, await loadImage(s))));
     const out = [];
     for (let pi = 0; pi < pages.length; pi++) out.push(drawPage(o, th, fam, pages[pi], pi, pages.length, imgs));
     return out;
@@ -99,7 +129,7 @@ const SBExport = (() => {
     details.forEach((d, i) => slots.push({ t: 'detail', text: d, last: i === details.length - 1 }));
     if (dateStr) slots.push({ t: 'date' });
     if (th.kind === 'table') slots.push({ t: 'gap' });
-    rows.forEach(r => slots.push({ t: 'item', r }));
+    rows.forEach(r => slots.push(o.mode === 'note' ? { t: 'line', text: r.text } : { t: 'item', r }));
     if (bill) {
       const pageSum = rows.reduce((a, r) => a + (r.amount || 0), 0);
       if (pageCount > 1 && o.subtotals) slots.push({ t: 'sum', label: last ? 'This page' : 'Page total', v: pageSum });
@@ -109,7 +139,7 @@ const SBExport = (() => {
         if (o.delivery) slots.push({ t: 'sum', label: 'Delivery', v: o.delivery });
         slots.push({ t: 'total' });
       }
-    } else if (last) slots.push({ t: 'count' });
+    } else if (last && o.mode !== 'note') slots.push({ t: 'count' });
     if (h.footer) slots.push({ t: 'footer' });
     if (pageCount > 1) slots.push({ t: 'page' });
     const lines = slots.reduce((a, s) => a + (s.n || 1), 0);
@@ -156,6 +186,9 @@ const SBExport = (() => {
       } else if (s.t === 'date') {
         setFont(ctx, fam, 34); ctx.fillStyle = th.band ? th.bandSub : th.soft; ctx.textAlign = h.align === 'left' ? 'left' : 'center';
         ctx.fillText(dateStr, alignX, base);
+      } else if (s.t === 'line') {
+        if (s.text) { setFont(ctx, fam, NOTE_SIZE); ctx.fillStyle = th.ink; ctx.textAlign = 'left'; ctx.fillText(s.text, NOTE_X, base); }
+        if (th.kind === 'table') { ctx.strokeStyle = th.rule; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + .5); ctx.lineTo(W - M, y + .5); ctx.stroke(); }
       } else if (s.t === 'item') {
         const r = s.r; const im = imgs.get(r.img);
         drawImageIn(ctx, im, picX, y - LH + 2, picW, LH);
@@ -245,6 +278,10 @@ const SBExport = (() => {
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function csv(o, list) {
+    if (o.mode === 'note') {
+      const title = [o.header && o.header.title || '', list && list.name || ''];
+      return '\uFEFF' + [title, ...String(o.text || '').replace(/\r\n?/g, '\n').split('\n').map(t => [t])].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n';
+    }
     const rupees = p => p == null ? '' : (p / 100).toFixed(2);
     const head = ['#', 'Item', 'English name', 'Quantity', 'Unit', 'Quantity (as written)', 'Rate (₹)', 'Rate per', 'Amount (₹)', 'Bought'];
     const lines = [head];

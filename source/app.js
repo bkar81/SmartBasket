@@ -1,7 +1,7 @@
 /* Smart Basket™ — Your Shopping Companion. Developed by BK.
    Offline-first PWA: no network calls, no tracking. Data lives in IndexedDB on this device. */
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const CATALOG_VERSION = 'catalog-1.0.0';
 const STORE_KEY = 'state';
 
@@ -37,6 +37,7 @@ const I = {
   starO: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 11h8M8 15h8M8 19h5"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>'
 };
 
@@ -48,6 +49,7 @@ const DOCS = {
 <h4>Add items</h4><p>Tap <b>Add items</b>, pick an item, then set the quantity with the quick buttons (100 g – 2 kg) or type any amount such as 580 g or 1.017 kg. Choose kg, g, piece, dozen, bunch, packet or your own unit. <b>Show as</b> renames an item for this list only.</p>
 <h4>Shopping list or vendor bill</h4><p>A shopping list has no prices: tick items as you buy them. A vendor bill adds rate, amount, discount, delivery and total. Rates are per kg for weights and per piece, dozen, bunch or packet otherwise.</p>
 <h4>Share</h4><p>Tap <b>Preview &amp; share</b>. Choose the names, bill style, heading and items per page, then share to WhatsApp or download PNG, JPEG, PDF or CSV. Long lists split into pages and every page repeats the heading.</p>
+<h4>Write a note</h4><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Headings, styles, pages, sharing and saving work the same as for lists.</p>
 <h4>Save and reuse</h4><p>Save lists from the Basket. Saved lists can be reopened, copied, kept as templates or sent to family as a list file, which they import from Home → Saved lists.</p>
 <h4>Settings</h4><ul><li><b>General</b>: theme, default names, second line, your own name sets (for example “Vendor 1”).</li><li><b>Products</b>: correct names, add your own items and pictures.</li><li><b>Headings</b>: the title and any lines (name, address, phone) printed on top.</li><li><b>Bill design</b>: six styles, Font 1 / Font 2, “Half Kilo” or “500 g”, items per page.</li><li><b>Backup</b>: full backup and restore, product list and saved lists.</li></ul>
 <h4>Install</h4><p>Open the app link in Chrome (Android) and choose <b>Install app</b>, or Safari (iPhone) → Share → <b>Add to Home Screen</b>. After the first visit it works without internet. The single file can also be opened directly; then lists are kept in that browser only.</p>` },
@@ -117,7 +119,7 @@ function seedProduct(c) {
   return { id: c.id, cat: c.cat, names: { ...c.names }, aliases: [...(c.aliases || [])], unit: c.unit || 'kg', rate: null, rateUnit: c.unit === 'g' ? 'kg' : (c.unit || 'kg'), fav: false, img: '', builtin: true, check: c.check || '' };
 }
 function newList(mode = 'shop') {
-  return { id: uid('l'), name: mode === 'bill' ? 'New bill' : 'New list', mode, rows: [], lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
+  return { id: uid('l'), name: mode === 'bill' ? 'New bill' : mode === 'note' ? 'New note' : 'New list', mode, rows: [], text: '', lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
 }
 function defaultHeader() {
   return { id: 'h-default', name: 'My list', title: 'My Vegetable List', details: '', footer: '', showDate: true, align: 'center', titleStyle: 'multi', titleColor: '#1f4fa8', logo: '' };
@@ -132,7 +134,7 @@ function defaults() {
     headers: [defaultHeader()],
     lists: [], history: [],
     current: newList('shop'),
-    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
+    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, notePerPage: 18, headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
   };
 }
 /* fill missing keys from defaults; add new built-in catalogue items */
@@ -318,6 +320,12 @@ function qtyWords(r) {
 }
 const rateLabel = r => r.rate == null ? '' : money(r.rate) + '/' + (r.rateUnit || defRateUnit(r.unit));
 
+/* notes: free text written line by line */
+const isNote = l => l && l.mode === 'note';
+const noteLines = l => String(l.text || '').split(/\r\n?|\n/).filter(t => t.trim()).length;
+const hasContent = l => isNote(l) ? !!String(l.text || '').trim() : l.rows.length > 0;
+const perPageOf = l => isNote(l) ? S.settings.notePerPage : S.settings.perPage;
+
 /* ---------- UI state ---------- */
 const ui = { screen: 'home', stack: [], next: null, homeQ: '', pickQ: '', pickCat: 'all', savedTab: 'saved', savedQ: '', setTab: 'general', prodQ: '', prodCat: 'all', pending: null };
 const layers = [];
@@ -344,6 +352,7 @@ function render() {
   $('#app').innerHTML = f();
   renderNav();
   if (ui.screen === 'preview') Preview.refresh();
+  const nt = $('#noteText'); if (nt) { nt.style.fontFamily = SBExport.family(S.settings.font); nt.style.height = 'auto'; nt.style.height = Math.max(360, nt.scrollHeight + 4) + 'px'; }
 }
 function refreshKeepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 
@@ -360,10 +369,14 @@ const SCREENS = {
     <div class="acts">
       <button class="act gold" data-a="newList" data-mode="shop">${I.cart}<div><b>New shopping list</b><span>Pick items, send to vendor</span></div></button>
       <button class="act greenline" data-a="newList" data-mode="bill">${I.bill}<div><b>Create vendor bill</b><span>Rates, totals, share</span></div></button>
+      <button class="act wide" data-a="newList" data-mode="note">${I.note}<div><b>Write a note</b><span>Type or paste anything — a list, medicines, a message. It comes out handwritten.</span></div></button>
     </div>
     <label class="search">${I.search}<span class="sr">Search items</span><input data-in="homeQ" value="${esc(ui.homeQ)}" placeholder="Search ${S.products.length} items — thakkali, tamatar…" autocomplete="off"></label>
     <div id="homeRes">${homeResults()}</div>
-    ${n ? `<div class="card" style="display:flex;flex-direction:column;gap:10px">
+    ${isNote(cur) && hasContent(cur) ? `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <div class="between"><div style="min-width:0"><div class="cap">Continue</div><div style="font-size:16px;font-weight:700">${esc(cur.name)}</div></div><button class="btn sm primary" data-a="tab" data-t="basket">Open ${I.arrow}</button></div>
+      <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(cur)} line${noteLines(cur) === 1 ? '' : 's'} · ${esc(String(cur.text).trim().split(/\n/)[0])}</div></div>` : ''}
+    ${n && !isNote(cur) ? `<div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="between"><div><div class="cap">Continue</div><div style="font-size:16px;font-weight:700">${esc(cur.name)}</div></div><button class="btn sm primary" data-a="tab" data-t="basket">Open ${I.arrow}</button></div>
       ${cur.mode === 'shop' ? `<div class="row"><div class="prog"><i style="width:${Math.round(done / n * 100)}%"></i></div><span class="small muted">${done} of ${n} bought</span></div>`
         : `<div class="between"><span class="small muted">${n} item${n > 1 ? 's' : ''} · vendor bill</span><b style="color:var(--accent-text)">${money(totals(cur).total)}</b></div>`}
@@ -378,6 +391,7 @@ const SCREENS = {
     <div style="height:6px"></div></main>`;
   },
   basket() {
+    if (isNote(S.current)) return noteScreen(S.current);
     const L = S.current, lang = langOf(), bill = L.mode === 'bill';
     const t = totals(L);
     const meta = `${L.rows.length} item${L.rows.length === 1 ? '' : 's'} · ${L.saved ? (L.dirty ? 'unsaved changes' : 'saved') : 'not saved yet'}`;
@@ -407,19 +421,19 @@ const SCREENS = {
       <div id="ptiles">${pickerTiles(items, lang, inB)}</div><div style="height:8px"></div></main>`;
   },
   preview() {
-    const L = S.current;
-    return topSub('Preview', `${L.mode === 'bill' ? 'Vendor bill' : 'Shopping list'} · ${L.rows.length} items`, '') + `<main>
+    const L = S.current, note = isNote(L);
+    return topSub('Preview', note ? `Note · ${noteLines(L)} lines` : `${L.mode === 'bill' ? 'Vendor bill' : 'Shopping list'} · ${L.rows.length} items`, '') + `<main>
       <div class="card"><div class="optgrid">
-        <label class="field"><span>Names in</span><select class="input" data-ch="pv-lang">${S.profiles.map(p => `<option value="${esc(p.key)}" ${langOf() === p.key ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+        <label class="field ${note ? 'hidden' : ''}"><span>Names in</span><select class="input" data-ch="pv-lang">${S.profiles.map(p => `<option value="${esc(p.key)}" ${langOf() === p.key ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
         <label class="field"><span>Style</span><select class="input" data-ch="pv-theme">${SBExport.THEMES.map(t => `<option value="${t.id}" ${(L.theme || S.settings.billTheme) === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>
         <label class="field"><span>Heading</span><select class="input" data-ch="pv-header">${S.headers.map(h => `<option value="${esc(h.id)}" ${(L.headerId || S.settings.headerId) === h.id ? 'selected' : ''}>${esc(h.name || h.title)}</option>`).join('')}</select></label>
-        <label class="field"><span>Items per page</span><input class="input" type="number" min="1" max="40" inputmode="numeric" data-ch="pv-per" value="${S.settings.perPage}"></label>
+        <label class="field"><span>${note ? 'Lines' : 'Items'} per page</span><input class="input" type="number" min="1" max="40" inputmode="numeric" data-ch="pv-per" value="${perPageOf(L)}"></label>
       </div></div>
       <div id="pvStatus" class="small muted" style="text-align:center">Preparing preview…</div>
       <div class="pages" id="pages"></div>
-      <button class="btn green block" data-a="exp" data-f="share">${I.share} Share bill image${L.rows.length > S.settings.perPage ? 's' : ''}</button>
+      <button class="btn green block" data-a="exp" data-f="share">${I.share} Share as image</button>
       <div class="exp4"><button class="btn sm" data-a="exp" data-f="png">PNG</button><button class="btn sm" data-a="exp" data-f="jpeg">JPEG</button><button class="btn sm" data-a="exp" data-f="pdf">PDF</button><button class="btn sm" data-a="exp" data-f="csv">CSV</button></div>
-      <button class="btn block" data-a="shareListJson">${I.list} Send editable list file (JSON)</button>
+      <button class="btn block" data-a="shareListJson">${I.list} Send editable ${note ? 'note' : 'list'} file (JSON)</button>
       <div style="height:6px"></div></main>`;
   },
   saved() {
@@ -462,6 +476,18 @@ const SCREENS = {
   }
 };
 
+function noteScreen(L) {
+  const lines = noteLines(L);
+  const meta = `Note · ${lines} line${lines === 1 ? '' : 's'} · ${L.saved ? (L.dirty ? 'unsaved changes' : 'saved') : 'not saved yet'}`;
+  return `<header class="top"><img class="logo" src="${LOGO}" alt=""><button class="grow" data-a="renameList" aria-label="Rename note" style="border:0;background:none;text-align:left;padding:0;color:var(--text);min-width:0"><span class="h1t">${esc(L.name)} <span style="color:var(--dim);display:inline-block;width:14px;vertical-align:-1px">${I.pencil}</span></span><span class="sub" id="noteMeta" style="display:block">${meta}</span></button>
+      <button class="ibtn gold" data-a="saveList" aria-label="Save note">${I.save}</button><button class="ibtn ghost" data-a="basketMenu" aria-label="More options">${I.more}</button></header>
+    <main>
+      <label class="sr" for="noteText">Note text</label>
+      <textarea id="noteText" class="notepad" data-note="1" spellcheck="false" placeholder="Type or paste anything, one line at a time.&#10;&#10;தக்காளி - அரை கிலோ&#10;Onion 1 kg&#10;Coriander - 1 bunch&#10;Paracetamol 500 - 3 tablets&#10;Please call me after 6 pm.">${esc(L.text || '')}</textarea>
+      <p class="small muted" style="margin:0;text-align:center">Each line you type becomes a line on the page. Long lines wrap to the next line. Any language works.</p>
+    </main>
+    <div class="actionbar"><button class="btn" data-a="clearNote" ${hasContent(L) ? '' : 'disabled'}>Clear</button><button class="btn primary" style="flex:1" data-a="go" data-s="preview" id="notePreview" ${hasContent(L) ? '' : 'disabled'}>Preview &amp; share ${I.arrow}</button></div>`;
+}
 function homeResults() {
   if (!ui.homeQ.trim()) return '';
   const res = searchProducts(ui.homeQ, 8), lang = langOf();
@@ -476,13 +502,13 @@ function altNames(p, lang) {
 function listCard(l) {
   const t = totals(l);
   const pics = l.rows.slice(0, 4).map(r => prod(r.pid)).filter(Boolean).map(p => pic(p)).join('');
-  return `<button class="listcard" data-a="listMenu" data-id="${esc(l.id)}"><div class="row"><span style="flex:1;font-size:15.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.name)}</span>${l.template ? '<span class="badge2 tpl">Template</span>' : ''}<span class="badge2 ${l.mode}">${l.mode === 'bill' ? 'Bill' : 'Shopping'}</span></div>
-    <div class="row"><span class="thumbs">${pics}</span><span class="small muted" style="flex:1">${l.rows.length} item${l.rows.length === 1 ? '' : 's'} · ${fmtDate(l.updatedAt)}</span>${l.mode === 'bill' && t.priced ? `<b style="color:var(--accent-text)">${money(t.total)}</b>` : ''}</div></button>`;
+  return `<button class="listcard" data-a="listMenu" data-id="${esc(l.id)}"><div class="row"><span style="flex:1;font-size:15.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.name)}</span>${l.template ? '<span class="badge2 tpl">Template</span>' : ''}<span class="badge2 ${l.mode}">${l.mode === 'bill' ? 'Bill' : l.mode === 'note' ? 'Note' : 'Shopping'}</span></div>
+    ${isNote(l) ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(l)} lines · ${fmtDate(l.updatedAt)} · ${esc(String(l.text || '').trim().split(/\n/)[0])}</div>` : `<div class="row"><span class="thumbs">${pics}</span><span class="small muted" style="flex:1">${l.rows.length} item${l.rows.length === 1 ? '' : 's'} · ${fmtDate(l.updatedAt)}</span>${l.mode === 'bill' && t.priced ? `<b style="color:var(--accent-text)">${money(t.total)}</b>` : ''}</div>`}</button>`;
 }
 function savedItems(items) {
   if (ui.savedTab === 'history') {
     if (!items.length) return `<div class="card small muted">Every list or bill you share or download is kept here automatically (last 50).</div>`;
-    return items.map(h => `<button class="listcard" data-a="histMenu" data-id="${esc(h.id)}"><div class="row"><span style="flex:1;font-weight:700">${esc(h.list.name)}</span><span class="badge2 ${h.list.mode}">${h.list.mode === 'bill' ? 'Bill' : 'Shopping'}</span></div><div class="small muted">${h.list.rows.length} items · shared ${fmtDate(h.at, true)}${h.list.mode === 'bill' ? ' · ' + money(totals(h.list).total) : ''}</div></button>`).join('');
+    return items.map(h => `<button class="listcard" data-a="histMenu" data-id="${esc(h.id)}"><div class="row"><span style="flex:1;font-weight:700">${esc(h.list.name)}</span><span class="badge2 ${h.list.mode}">${h.list.mode === 'bill' ? 'Bill' : h.list.mode === 'note' ? 'Note' : 'Shopping'}</span></div><div class="small muted">${isNote(h.list) ? noteLines(h.list) + ' lines' : h.list.rows.length + ' items'} · shared ${fmtDate(h.at, true)}${h.list.mode === 'bill' ? ' · ' + money(totals(h.list).total) : ''}</div></button>`).join('');
   }
   if (!items.length) return `<div class="card small muted">${ui.savedTab === 'templates' ? 'Mark any saved list as a template (for example “Weekly veggies”) to start new lists from it quickly.' : 'No saved lists yet. Build a list in Basket and tap the save button.'}</div>`;
   return items.map(listCard).join('');
@@ -577,7 +603,7 @@ const SETTINGS = {
       <div class="set-row"><span class="lbl">Quantities</span><div class="seg" style="width:210px"><button class="${st.qtyStyle === 'words' ? 'on' : ''}" data-a="setVal" data-k="qtyStyle" data-v="words">Half Kilo</button><button class="${st.qtyStyle === 'units' ? 'on' : ''}" data-a="setVal" data-k="qtyStyle" data-v="units">500 g</button></div></div>
       <div class="set-row"><label class="lbl" for="perpage">Items per page</label><input id="perpage" class="mini-in" type="number" min="1" max="40" inputmode="numeric" data-ch="set-perPage" value="${st.perPage}"></div>
       ${tog('subtotals', 'Page subtotals', 'On bills with more than one page')}</div>
-    <button class="btn primary block" data-a="go" data-s="preview" ${S.current.rows.length ? '' : 'disabled'}>Preview current ${S.current.mode === 'bill' ? 'bill' : 'list'}</button>`;
+    <button class="btn primary block" data-a="go" data-s="preview" ${hasContent(S.current) ? '' : 'disabled'}>Preview current ${S.current.mode === 'bill' ? 'bill' : S.current.mode === 'note' ? 'note' : 'list'}</button>`;
   },
   backup() {
     return `<div class="card"><h2 class="h2">Full backup</h2><p class="small muted" style="margin:4px 0 10px">Everything: items, pictures, lists, headings and settings. Use it to move to a new phone.</p>
@@ -684,8 +710,9 @@ window.addEventListener('popstate', e => {
 function touch() { S.current.updatedAt = now(); S.current.dirty = true; persist(); }
 async function confirmLeaveCurrent() {
   const c = S.current;
-  if (!c.rows.length || (c.saved && !c.dirty)) return true;
-  const r = await dialog({ title: c.saved ? 'Save changes first?' : 'Save this list first?', msg: `“${c.name}” has ${c.rows.length} item${c.rows.length > 1 ? 's' : ''}${c.saved ? ' with unsaved changes' : ' and is not saved'}.`, ok: 'Save', extra: "Don't save", cancel: 'Cancel' });
+  if (!hasContent(c) || (c.saved && !c.dirty)) return true;
+  const what = isNote(c) ? `${noteLines(c)} line${noteLines(c) === 1 ? '' : 's'}` : `${c.rows.length} item${c.rows.length > 1 ? 's' : ''}`;
+  const r = await dialog({ title: c.saved ? 'Save changes first?' : `Save this ${isNote(c) ? 'note' : 'list'} first?`, msg: `“${c.name}” has ${what}${c.saved ? ' with unsaved changes' : ' and is not saved'}.`, ok: 'Save', extra: "Don't save", cancel: 'Cancel' });
   if (r === null) return false;
   if (r === true) return await saveCurrent();
   return true;
@@ -693,7 +720,7 @@ async function confirmLeaveCurrent() {
 async function saveCurrent(asNew) {
   const c = S.current;
   if (!c.saved || asNew) {
-    const name = await dialog({ title: asNew ? 'Save as a new list' : 'Save list', input: { value: c.name === 'New list' || c.name === 'New bill' ? '' : (asNew ? c.name + ' (copy)' : c.name), placeholder: 'e.g. Weekly veggies' }, ok: 'Save' });
+    const name = await dialog({ title: asNew ? 'Save as a new ' + (isNote(c) ? 'note' : 'list') : 'Save ' + (isNote(c) ? 'note' : 'list'), input: { value: ['New list', 'New bill', 'New note'].includes(c.name) ? '' : (asNew ? c.name + ' (copy)' : c.name), placeholder: 'e.g. Weekly veggies' }, ok: 'Save' });
     if (!name) return false;
     if (asNew) { c.id = uid('l'); c.createdAt = now(); c.template = false; }
     c.name = name.slice(0, 80);
@@ -712,6 +739,13 @@ async function openSavedList(id, asCopy) {
   if (asCopy) { c.id = uid('l'); c.name = l.name; c.saved = false; c.template = false; c.createdAt = now(); c.rows.forEach(r => r.done = false); }
   c.dirty = false; S.current = c; persist();
   tab('basket');
+}
+/* picking items while a note is open starts a new shopping list */
+async function ensureItemList() {
+  if (!isNote(S.current)) return true;
+  if (!(await confirmLeaveCurrent())) return false;
+  S.current = newList('shop'); persist(); renderNav();
+  return true;
 }
 function upsertRow(pid, data, index) {
   const rows = S.current.rows;
@@ -1017,9 +1051,10 @@ function cleanRow(r) {
   return { pid: String(r.pid || ''), qty, unit, rate: num(r.rate), rateUnit: typeof r.rateUnit === 'string' ? r.rateUnit.slice(0, 16) : defRateUnit(unit), amt: num(r.amt), override: typeof r.override === 'string' ? r.override.slice(0, 60) : '', done: !!r.done };
 }
 function cleanList(l) {
-  if (!l || typeof l !== 'object' || !Array.isArray(l.rows)) return null;
+  if (!l || typeof l !== 'object') return null;
+  if (!Array.isArray(l.rows)) { if (l.mode !== 'note') return null; l = Object.assign({}, l, { rows: [] }); }
   const num = v => Number.isFinite(v) && v >= 0 && v <= 1e9 ? Math.round(v) : 0;
-  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: l.mode === 'bill' ? 'bill' : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
+  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: ['bill', 'note'].includes(l.mode) ? l.mode : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), text: typeof l.text === 'string' ? l.text.slice(0, 20000) : '', lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
 }
 /* merge incoming products; returns id remap (incoming id -> local id) */
 function mergeProducts(incoming, { overwrite = false } = {}) {
@@ -1064,7 +1099,7 @@ async function handleImport(env) {
     const l = cleanList(d.list); if (!l) throw new Error('The list inside the file is damaged.');
     const prods = Array.isArray(d.products) ? d.products : [];
     const newCount = prods.filter(p => p && !prod(p.id)).length;
-    const ok = await dialog({ title: 'Import list?', msg: `“${l.name}” — ${l.rows.length} items, ${l.mode === 'bill' ? 'vendor bill' : 'shopping list'}.${newCount ? `\n${newCount} new item${newCount > 1 ? 's' : ''} will be added to your products.` : ''}\nYour existing lists stay as they are.`, ok: 'Import' });
+    const ok = await dialog({ title: isNote(l) ? 'Import note?' : 'Import list?', msg: `“${l.name}” — ${isNote(l) ? noteLines(l) + ' lines, note' : l.rows.length + ' items, ' + (l.mode === 'bill' ? 'vendor bill' : 'shopping list')}.${newCount ? `\n${newCount} new item${newCount > 1 ? 's' : ''} will be added to your products.` : ''}\nYour existing lists stay as they are.`, ok: 'Import' });
     if (!ok) return;
     mergeProfiles(d.profiles);
     const { map } = mergeProducts(prods);
@@ -1126,22 +1161,22 @@ const Preview = {
     const lang = langOf();
     const rows = L.rows.map(r => { const p = prod(r.pid); return { name: r.override || pName(p, lang), en: p ? p.names.en : '', img: art(p), qtyText: S.settings.qtyStyle === 'words' ? qtyWords(r) : qtyUnits(r), qty: r.qty, unit: r.unit, rate: r.rate, rateUnit: r.rateUnit || defRateUnit(r.unit), amount: amountOf(r), done: !!r.done }; });
     const t = totals(L);
-    return { rows, header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: S.settings.perPage, subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
+    return { rows, text: L.text || '', header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: perPageOf(L), subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
   },
   async refresh() {
     const my = ++this.token; const box = $('#pages'), st = $('#pvStatus');
     if (!box) return;
-    if (!S.current.rows.length) { st.textContent = 'Add items to the basket first.'; box.innerHTML = ''; this.canvases = []; return; }
+    if (!hasContent(S.current)) { st.textContent = isNote(S.current) ? 'Type your note first.' : 'Add items to the basket first.'; box.innerHTML = ''; this.canvases = []; return; }
     try {
       const cs = await SBExport.render(this.opts());
       if (my !== this.token || !$('#pages')) return;
       this.canvases = cs;
       $('#pages').innerHTML = cs.map((c, i) => `<img src="${c.toDataURL('image/jpeg', .82)}" alt="Page ${i + 1} of ${cs.length}">`).join('');
-      $('#pvStatus').textContent = cs.length > 1 ? `${cs.length} pages · ${S.settings.perPage} items per page` : '1 page';
+      $('#pvStatus').textContent = cs.length > 1 ? `${cs.length} pages · ${perPageOf(S.current)} ${isNote(S.current) ? 'lines' : 'items'} per page` : '1 page';
     } catch (e) { console.error(e); if ($('#pvStatus')) $('#pvStatus').textContent = 'Could not draw the preview: ' + e.message; }
   },
   async export(fmt) {
-    const L = S.current; if (!L.rows.length) return;
+    const L = S.current; if (!hasContent(L)) return;
     if (!this.canvases.length) await this.refresh();
     const base = `SmartBasket-${slug(L.name)}-${stamp()}`;
     let files = [];
@@ -1206,8 +1241,8 @@ const A = {
     }
     S.current = newList(mode); persist(); tab('basket');
   },
-  browse(el) { ui.pickCat = el.dataset.c; ui.pickQ = ''; ui.next = 'picker'; tab('basket'); },
-  pick: el => openQty(el.dataset.id),
+  async browse(el) { if (!(await ensureItemList())) return; ui.pickCat = el.dataset.c; ui.pickQ = ''; ui.next = 'picker'; tab('basket'); },
+  async pick(el) { if (!(await ensureItemList())) return; openQty(el.dataset.id); },
   pickCat(el) { ui.pickCat = el.dataset.c; ui.pickQ = ''; refreshKeepScroll(); },
   editRow: el => { const r = S.current.rows[+el.dataset.i]; if (r) openQty(r.pid, +el.dataset.i); },
   toggleDone(el) { const r = S.current.rows[+el.dataset.i]; if (!r) return; r.done = !r.done; touch(); refreshKeepScroll(); },
@@ -1222,13 +1257,14 @@ const A = {
     if (n) { S.current.name = n.slice(0, 80); touch(); if (S.current.saved) { const i = S.lists.findIndex(l => l.id === S.current.id); if (i >= 0) { S.lists[i].name = S.current.name; } } refreshKeepScroll(); }
   },
   saveList: () => saveCurrent(false),
+  async clearNote() { if (await dialog({ title: 'Clear the note?', msg: 'All the text will be removed. Saved copies are not affected.', ok: 'Clear', danger: true })) { S.current.text = ''; touch(); refreshKeepScroll(); } },
   async basketMenu() {
     const c = S.current;
     const items = [
-      { label: c.saved ? 'Save changes' : 'Save list', v: 'save' },
-      ...(c.saved ? [{ label: 'Save as a new list', v: 'saveNew' }] : []),
+      { label: c.saved ? 'Save changes' : (isNote(c) ? 'Save note' : 'Save list'), v: 'save' },
+      ...(c.saved ? [{ label: 'Save as a new ' + (isNote(c) ? 'note' : 'list'), v: 'saveNew' }] : []),
       { label: 'Rename', v: 'rename' },
-      { label: 'Send editable list file (JSON)', v: 'json' },
+      { label: 'Send editable ' + (isNote(c) ? 'note' : 'list') + ' file (JSON)', v: 'json' },
       { label: 'Import a list file', v: 'import' },
       { label: 'Open saved lists', v: 'saved' },
       ...(c.rows.length ? [{ label: 'Clear all items', v: 'clear', danger: true }] : [])
@@ -1237,7 +1273,7 @@ const A = {
     if (k === 'save') saveCurrent(false);
     else if (k === 'saveNew') saveCurrent(true);
     else if (k === 'rename') A.renameList();
-    else if (k === 'json') { if (!c.rows.length) toast('The list is empty'); else shareListJson(c); }
+    else if (k === 'json') { if (!hasContent(c)) toast(isNote(c) ? 'The note is empty' : 'The list is empty'); else shareListJson(c); }
     else if (k === 'import') importFile();
     else if (k === 'saved') go('saved');
     else if (k === 'clear') { if (await dialog({ title: 'Clear all items?', msg: `Remove all ${c.rows.length} items from “${c.name}”? Saved copies are not affected.`, ok: 'Clear', danger: true })) { c.rows = []; touch(); refreshKeepScroll(); } }
@@ -1322,6 +1358,15 @@ document.addEventListener('click', e => {
 });
 let inT = 0;
 document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.note) {
+    S.current.text = e.target.value.slice(0, 20000); touch();
+    const has = hasContent(S.current), n = noteLines(S.current);
+    const pv = $('#notePreview'); if (pv) pv.disabled = !has;
+    const cl = $('[data-a=clearNote]'); if (cl) cl.disabled = !has;
+    const m = $('#noteMeta'); if (m) m.textContent = `Note · ${n} line${n === 1 ? '' : 's'} · ${S.current.saved ? 'unsaved changes' : 'not saved yet'}`;
+    e.target.style.height = 'auto'; e.target.style.height = Math.max(360, e.target.scrollHeight + 4) + 'px';
+    return;
+  }
   const k = e.target.dataset.in; if (!k) return;
   ui[k] = e.target.value;
   clearTimeout(inT);
@@ -1339,6 +1384,7 @@ document.addEventListener('change', e => {
   if (k === 'set-second') S.settings.second = v;
   else if (k === 'set-defaultUnit') S.settings.defaultUnit = v;
   else if (k === 'set-font') { if (v) S.settings.font = v; }
+  else if (k === 'pv-per' && isNote(S.current)) { const n = Math.round(+v); S.settings.notePerPage = Number.isFinite(n) ? Math.max(1, Math.min(40, n)) : 18; e.target.value = S.settings.notePerPage; }
   else if (k === 'set-perPage' || k === 'pv-per') { const n = Math.round(+v); S.settings.perPage = Number.isFinite(n) ? Math.max(1, Math.min(40, n)) : 12; e.target.value = S.settings.perPage; }
   else if (k === 'pv-lang') { S.current.lang = v; touch(); }
   else if (k === 'pv-theme') { S.current.theme = v; touch(); }

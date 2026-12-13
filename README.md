@@ -1,6 +1,6 @@
 # Smart Basket™ — Your Shopping Companion
 
-**Developed by BK · Version 1.0.0**
+**Developed by BK · Version 1.1.0**
 
 Smart Basket makes shopping lists and vendor bills for fruits and vegetables. It is free and private and works offline: no login, no ads, no tracking, and all data stays on your device.
 
@@ -11,6 +11,7 @@ Smart Basket makes shopping lists and vendor bills for fruits and vegetables. It
 - Names in **English, Tamil, Thanglish, Hindi and Hinglish**. Search works in any of them (tomato, தக்காளி, thakkali, टमाटर, tamatar). You can add your own name sets, for example “Vendor 1”.
 - **Shopping list** (no prices; tick items as you buy) or **Vendor bill** (rate, amount, discount, delivery, total).
 - Quantities: quick 100 g – 2 kg buttons or any amount (580 g, 1.017 kg); kg, g, piece, dozen, bunch, packet or your own unit. Rates per kg or per piece/dozen/bunch/packet. Totals are calculated in exact paise.
+- **Write a note**: type or paste anything — a list in any language (½ kilo, 1 kg, தக்காளி), a medicine list, or a message. Each line becomes a line on the notebook page, long lines wrap, and it pages and shares like a list.
 - Handwritten **Notebook** bill in Font 1 (BKHand Bold) or Font 2 (BKHand Compact Bold), plus Classic Green, Premium Ivory, Modern White, Pastel Pink and Elegant Dark.
 - A heading you write yourself: a colourful title plus any lines (name, address, phone), optional date, footer and logo.
 - Share as an image to WhatsApp, or download PNG, JPEG, PDF or CSV. Long lists split into pages, and the heading repeats on every page.
