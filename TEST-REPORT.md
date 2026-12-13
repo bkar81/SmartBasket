@@ -1,0 +1,26 @@
+# Smart Basket™ 1.0.0 — test report
+
+Tested on 13 Dec 2026 in Chromium (Playwright) with a phone-size screen (400×860), in two ways: served over HTTP as GitHub Pages serves it, and opened directly as a single `index.html` file. These are real results from automated runs; they do not replace a check on real phones.
+
+| Area | Check | Result |
+|---|---|---|
+| Single file | `index.html` opened directly (file://): all 119 pictures, logo, fonts, bills and exports work with no other files; data survives reload | Pass |
+| Web app | Served over HTTP: service worker installs; app and pictures load with the network switched off | Pass |
+| Catalogue | 119 items in 9 groups; names in English, Tamil, Thanglish, Hindi, Hinglish; search finds “thakkali”, “aloo”, “bhindi”, “nungu”, “vazhakkai” | Pass |
+| Bill maths | 1.017 kg × ₹84 = ₹85.43; 580 g × ₹138 = ₹80.04; 5 pieces × ₹5 = ₹25; total ₹305.47 | Pass |
+| Notebook bill | Text on ruled lines, pictures on the left, “Half Kilo / 1 Kilo 17 gm / 5 Nos / 1 Bunch / 1 Dozen”; shopping list shows no prices or total | Pass |
+| Tamil / Hindi | Bills drawn in Tamil and Hindi script with correct letter shaping | Pass |
+| Exports | PNG, PDF and CSV downloaded and checked; the PDF opens | Pass |
+| Sharing lists | A list file made in the standalone file imports into the web app with its items | Pass |
+| Backup | Full backup export works (pictures are built in, so backups stay small) | Pass |
+| Upgrade from test builds | Older saved data moves to the final catalogue. Items still used in saved lists are kept, unused old items are removed, and favourites, rates and custom names are kept. Telugu/Malayalam names are removed; the name setting falls back to English | Pass |
+| Earlier checks (beta, same code) | Pagination (12 + 7, no “Page 1 of 1”), six bill styles, light/dark themes, saved lists, templates, history, import safety (ID clashes, unsafe SVG removed), CSV formula protection, back button | Pass |
+
+## Not tested here
+- Real Android Chrome and iPhone Safari: installing, the WhatsApp share sheet, and downloads on iOS.
+- Storage-limit behaviour with many large custom pictures.
+
+## Known limitations
+- 11 Hindi names for South Indian greens and yams use the nearest common name and are marked “Check Hindi” in Settings → Products.
+- PDF pages are images, so their text cannot be selected or searched.
+- When `index.html` is opened directly as a file, lists stay in that browser and the app cannot be installed.

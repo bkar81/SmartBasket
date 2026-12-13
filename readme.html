@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Basket™ — User guide</title>
+<style>body{margin:0;background:#0B0D10;color:#E8E6E1;font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif}main{max-width:760px;margin:0 auto;padding:20px}h1,h2,h3{color:#E2B04F}h2{margin-top:26px;font-size:19px}h3{font-size:16px}a{color:#E2B04F}code{background:#1B1F26;padding:1px 5px;border-radius:5px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #262B33;padding:6px 8px;text-align:left;vertical-align:top}.top{display:flex;gap:12px;align-items:center}.top img{width:64px}</style></head>
+<body><main><div class="top"><img src="icon-192.png" alt=""><a href="./">← Open Smart Basket</a></div><h1>Smart Basket™ — Your Shopping Companion</h1>
+<p><b>Developed by BK · Version 1.0.0</b></p>
+<p>Smart Basket makes shopping lists and vendor bills for fruits and vegetables. It is free and private and works offline: no login, no ads, no tracking, and all data stays on your device.</p>
+<p><b>Open the app:</b> <a href="https://bkar81.github.io/SmartBasket/">https://bkar81.github.io/SmartBasket/</a></p>
+<h2>Highlights</h2>
+<ul>
+<li>119 fruits and vegetables with pictures, in nine groups (Vegetables, Gourds, Roots &amp; tubers, Greens, Beans &amp; peas, Herbs &amp; spices, Fruits, Bananas, Mangoes).</li>
+<li>Names in <b>English, Tamil, Thanglish, Hindi and Hinglish</b>. Search works in any of them (tomato, தக்காளி, thakkali, टमाटर, tamatar). You can add your own name sets, for example “Vendor 1”.</li>
+<li><b>Shopping list</b> (no prices; tick items as you buy) or <b>Vendor bill</b> (rate, amount, discount, delivery, total).</li>
+<li>Quantities: quick 100 g – 2 kg buttons or any amount (580 g, 1.017 kg); kg, g, piece, dozen, bunch, packet or your own unit. Rates per kg or per piece/dozen/bunch/packet. Totals are calculated in exact paise.</li>
+<li>Handwritten <b>Notebook</b> bill in Font 1 (BKHand Bold) or Font 2 (BKHand Compact Bold), plus Classic Green, Premium Ivory, Modern White, Pastel Pink and Elegant Dark.</li>
+<li>A heading you write yourself: a colourful title plus any lines (name, address, phone), optional date, footer and logo.</li>
+<li>Share as an image to WhatsApp, or download PNG, JPEG, PDF or CSV. Long lists split into pages, and the heading repeats on every page.</li>
+<li>Saved lists, templates and history. Send a list to family as a file they can import.</li>
+<li>Add or edit items and pictures. Full backup and restore.</li>
+<li>Dark and light themes.</li>
+</ul>
+<h2>Install on your phone</h2>
+<ol>
+<li>Open <a href="https://bkar81.github.io/SmartBasket/">https://bkar81.github.io/SmartBasket/</a> in <b>Chrome</b> (Android) or <b>Safari</b> (iPhone).</li>
+<li>Android: <b>⋮ → Install app</b>. iPhone: <b>Share → Add to Home Screen</b>.</li>
+<li>Open it once while online. After that it works with no internet.</li>
+</ol>
+<h2>Use without installing</h2>
+<p><code>index.html</code> is completely self-contained: the code, all 119 pictures, the logo and the fonts are inside it. Download it and open it in a browser on a PC or phone, and it works with no other files. In this mode the lists are saved in that browser only, and the app cannot be installed.</p>
+<h2>Repository</h2>
+<table>
+<tr><th>File</th><th>Purpose</th></tr>
+<tr><td><code>index.html</code></td><td>The whole app (single file)</td></tr>
+<tr><td><code>manifest.json</code>, <code>service-worker.js</code></td><td>Installation and offline use</td></tr>
+<tr><td><code>icon-192.png</code>, <code>icon-512.png</code>, <code>icon-maskable-512.png</code>, <code>apple-touch-icon.png</code></td><td>App icons</td></tr>
+<tr><td><code>readme.html</code>, <code>privacy.html</code>, <code>terms.html</code></td><td>User guide, privacy policy and terms (also inside the app under About)</td></tr>
+<tr><td><code>source/</code></td><td>Editable source: <code>app.js</code>, <code>export.js</code>, <code>style.css</code>, <code>catalog.json</code> (items, names, pictures), <code>logo.webp</code>, <code>fonts/</code>, and <code>build.py</code>, which rebuilds <code>index.html</code></td></tr>
+<tr><td><code>TEST-REPORT.md</code></td><td>What was tested for this release</td></tr>
+</table>
+<h3>Making a new release</h3>
+<ol>
+<li>Edit files in <code>source/</code> (for example item names in <code>catalog.json</code>).</li>
+<li>Run <code>python source/build.py</code> to regenerate <code>index.html</code>.</li>
+<li>Raise <code>APP_VERSION</code> in <code>source/app.js</code> and <code>VERSION</code> in <code>service-worker.js</code>.</li>
+<li>Commit. Installed apps pick up the update from <b>About → Check for updates</b>.</li>
+</ol>
+<h2>Credits</h2>
+<p>Smart Basket™, its artwork and item pictures, and the BKHand fonts © BK. Noto Sans Tamil and Noto Sans Devanagari © Google, SIL Open Font License 1.1 (<code>source/fonts/OFL-NotoSans.txt</code>). All rights reserved unless a licence file says otherwise.</p></main></body></html>
