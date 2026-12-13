@@ -1,7 +1,7 @@
 /* Smart Basket™ service worker — keeps the app working offline.
    The whole app (code, pictures, fonts) is inside index.html.
    Change VERSION on every release; About → Check for updates switches to the new one. */
-const VERSION = 'sb-1.1.0';
+const VERSION = 'sb-1.2.0';
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'readme.html', 'privacy.html', 'terms.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => {

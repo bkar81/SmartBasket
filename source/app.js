@@ -1,7 +1,7 @@
 /* Smart Basket™ — Your Shopping Companion. Developed by BK.
    Offline-first PWA: no network calls, no tracking. Data lives in IndexedDB on this device. */
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const CATALOG_VERSION = 'catalog-1.0.0';
 const STORE_KEY = 'state';
 
@@ -49,7 +49,7 @@ const DOCS = {
 <h4>Add items</h4><p>Tap <b>Add items</b>, pick an item, then set the quantity with the quick buttons (100 g – 2 kg) or type any amount such as 580 g or 1.017 kg. Choose kg, g, piece, dozen, bunch, packet or your own unit. <b>Show as</b> renames an item for this list only.</p>
 <h4>Shopping list or vendor bill</h4><p>A shopping list has no prices: tick items as you buy them. A vendor bill adds rate, amount, discount, delivery and total. Rates are per kg for weights and per piece, dozen, bunch or packet otherwise.</p>
 <h4>Share</h4><p>Tap <b>Preview &amp; share</b>. Choose the names, bill style, heading and items per page, then share to WhatsApp or download PNG, JPEG, PDF or CSV. Long lists split into pages and every page repeats the heading.</p>
-<h4>Write a note</h4><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Headings, styles, pages, sharing and saving work the same as for lists.</p>
+<h4>Write a note</h4><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Type the note's own heading at the top. Start a line with <b>*</b> to highlight it, <b>[ ]</b> for a tick box or <b>[x]</b> for a ticked one. Use the buttons above the page to add ½, ¼, ¾, ₹, kg or today's date. Under <b>Page style</b> choose ink colour, ruled, plain, squared or margin paper, paper colour, numbering, text size and a signature. Turn on <b>Page view</b> to see the handwritten page while typing. Pages, sharing, saving and templates work the same as for lists.</p>
 <h4>Save and reuse</h4><p>Save lists from the Basket. Saved lists can be reopened, copied, kept as templates or sent to family as a list file, which they import from Home → Saved lists.</p>
 <h4>Settings</h4><ul><li><b>General</b>: theme, default names, second line, your own name sets (for example “Vendor 1”).</li><li><b>Products</b>: correct names, add your own items and pictures.</li><li><b>Headings</b>: the title and any lines (name, address, phone) printed on top.</li><li><b>Bill design</b>: six styles, Font 1 / Font 2, “Half Kilo” or “500 g”, items per page.</li><li><b>Backup</b>: full backup and restore, product list and saved lists.</li></ul>
 <h4>Install</h4><p>Open the app link in Chrome (Android) and choose <b>Install app</b>, or Safari (iPhone) → Share → <b>Add to Home Screen</b>. After the first visit it works without internet. The single file can also be opened directly; then lists are kept in that browser only.</p>` },
@@ -119,7 +119,7 @@ function seedProduct(c) {
   return { id: c.id, cat: c.cat, names: { ...c.names }, aliases: [...(c.aliases || [])], unit: c.unit || 'kg', rate: null, rateUnit: c.unit === 'g' ? 'kg' : (c.unit || 'kg'), fav: false, img: '', builtin: true, check: c.check || '' };
 }
 function newList(mode = 'shop') {
-  return { id: uid('l'), name: mode === 'bill' ? 'New bill' : mode === 'note' ? 'New note' : 'New list', mode, rows: [], text: '', lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
+  return { id: uid('l'), name: mode === 'bill' ? 'New bill' : mode === 'note' ? 'New note' : 'New list', mode, rows: [], text: '', note: mode === 'note' ? { ...NOTE_DEFAULTS } : undefined, lang: null, headerId: null, theme: null, discount: 0, delivery: 0, template: false, saved: false, dirty: false, createdAt: now(), updatedAt: now() };
 }
 function defaultHeader() {
   return { id: 'h-default', name: 'My list', title: 'My Vegetable List', details: '', footer: '', showDate: true, align: 'center', titleStyle: 'multi', titleColor: '#1f4fa8', logo: '' };
@@ -134,7 +134,7 @@ function defaults() {
     headers: [defaultHeader()],
     lists: [], history: [],
     current: newList('shop'),
-    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, notePerPage: 18, headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
+    settings: { appTheme: 'dark', lang: 'en', second: 'tanglish', font: 'Font1', qtyStyle: 'words', billTheme: 'notebook', perPage: 12, subtotals: true, priceMemory: true, shopPrices: false, notePerPage: 18, billInk: 'blue', headerId: 'h-default', pinch: false, defaultUnit: 'kg' }
   };
 }
 /* fill missing keys from defaults; add new built-in catalogue items */
@@ -325,9 +325,17 @@ const isNote = l => l && l.mode === 'note';
 const noteLines = l => String(l.text || '').split(/\r\n?|\n/).filter(t => t.trim()).length;
 const hasContent = l => isNote(l) ? !!String(l.text || '').trim() : l.rows.length > 0;
 const perPageOf = l => isNote(l) ? S.settings.notePerPage : S.settings.perPage;
+const NOTE_DEFAULTS = { title: '', showDate: true, ink: 'blue', paper: 'ruled', paperColor: 'white', bullets: 'none', size: 'm', sign: '' };
+const NOTE_ENUMS = { ink: ['blue', 'royal', 'black', 'red', 'green', 'violet', 'maroon'], paper: ['ruled', 'plain', 'squared', 'margin'], paperColor: ['white', 'cream', 'yellow'], bullets: ['none', 'num', 'dot'], size: ['s', 'm', 'l'] };
+function noteOpts(l) {
+  const n = Object.assign({}, NOTE_DEFAULTS, (l && l.note) || {});
+  for (const [k, vals] of Object.entries(NOTE_ENUMS)) if (!vals.includes(n[k])) n[k] = NOTE_DEFAULTS[k];
+  n.title = String(n.title || '').slice(0, 80); n.sign = String(n.sign || '').slice(0, 80); n.showDate = n.showDate !== false;
+  return n;
+}
 
 /* ---------- UI state ---------- */
-const ui = { screen: 'home', stack: [], next: null, homeQ: '', pickQ: '', pickCat: 'all', savedTab: 'saved', savedQ: '', setTab: 'general', prodQ: '', prodCat: 'all', pending: null };
+const ui = { screen: 'home', stack: [], next: null, notePV: false, noteStyleOpen: false, homeQ: '', pickQ: '', pickCat: 'all', savedTab: 'saved', savedQ: '', setTab: 'general', prodQ: '', prodCat: 'all', pending: null };
 const layers = [];
 const depth = () => ui.stack.length + layers.length;
 
@@ -352,6 +360,7 @@ function render() {
   $('#app').innerHTML = f();
   renderNav();
   if (ui.screen === 'preview') Preview.refresh();
+  if (ui.screen === 'basket' && ui.notePV && isNote(S.current)) NotePV.schedule(30);
   const nt = $('#noteText'); if (nt) { nt.style.fontFamily = SBExport.family(S.settings.font); nt.style.height = 'auto'; nt.style.height = Math.max(360, nt.scrollHeight + 4) + 'px'; }
 }
 function refreshKeepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
@@ -425,8 +434,9 @@ const SCREENS = {
     return topSub('Preview', note ? `Note · ${noteLines(L)} lines` : `${L.mode === 'bill' ? 'Vendor bill' : 'Shopping list'} · ${L.rows.length} items`, '') + `<main>
       <div class="card"><div class="optgrid">
         <label class="field ${note ? 'hidden' : ''}"><span>Names in</span><select class="input" data-ch="pv-lang">${S.profiles.map(p => `<option value="${esc(p.key)}" ${langOf() === p.key ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
-        <label class="field"><span>Style</span><select class="input" data-ch="pv-theme">${SBExport.THEMES.map(t => `<option value="${t.id}" ${(L.theme || S.settings.billTheme) === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>
-        <label class="field"><span>Heading</span><select class="input" data-ch="pv-header">${S.headers.map(h => `<option value="${esc(h.id)}" ${(L.headerId || S.settings.headerId) === h.id ? 'selected' : ''}>${esc(h.name || h.title)}</option>`).join('')}</select></label>
+        <label class="field ${note ? 'hidden' : ''}"><span>Style</span><select class="input" data-ch="pv-theme">${SBExport.THEMES.map(t => `<option value="${t.id}" ${(L.theme || S.settings.billTheme) === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>
+        <label class="field ${note ? 'hidden' : ''}"><span>Pen colour</span><select class="input" data-ch="pv-ink">${INK_LIST.map(([v, l]) => `<option value="${v}" ${(L.ink || S.settings.billInk) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field ${note ? 'hidden' : ''}"><span>Heading</span><select class="input" data-ch="pv-header">${S.headers.map(h => `<option value="${esc(h.id)}" ${(L.headerId || S.settings.headerId) === h.id ? 'selected' : ''}>${esc(h.name || h.title)}</option>`).join('')}</select></label>
         <label class="field"><span>${note ? 'Lines' : 'Items'} per page</span><input class="input" type="number" min="1" max="40" inputmode="numeric" data-ch="pv-per" value="${perPageOf(L)}"></label>
       </div></div>
       <div id="pvStatus" class="small muted" style="text-align:center">Preparing preview…</div>
@@ -477,17 +487,51 @@ const SCREENS = {
 };
 
 function noteScreen(L) {
-  const lines = noteLines(L);
+  const lines = noteLines(L), n = noteOpts(L);
   const meta = `Note · ${lines} line${lines === 1 ? '' : 's'} · ${L.saved ? (L.dirty ? 'unsaved changes' : 'saved') : 'not saved yet'}`;
+  const sw = (k, v, label, bg, fg) => `<button class="sw ${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}" aria-pressed="${n[k] === v}" style="background:${bg};color:${fg}">${label}</button>`;
+  const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const ins = [['1/2', '½'], ['1/4', '¼'], ['3/4', '¾'], ['₹', '₹'], [' kg', 'kg'], [' g', 'g'], ['[ ] ', '☐'], ['* ', '★'], ['@date', 'Date']];
   return `<header class="top"><img class="logo" src="${LOGO}" alt=""><button class="grow" data-a="renameList" aria-label="Rename note" style="border:0;background:none;text-align:left;padding:0;color:var(--text);min-width:0"><span class="h1t">${esc(L.name)} <span style="color:var(--dim);display:inline-block;width:14px;vertical-align:-1px">${I.pencil}</span></span><span class="sub" id="noteMeta" style="display:block">${meta}</span></button>
       <button class="ibtn gold" data-a="saveList" aria-label="Save note">${I.save}</button><button class="ibtn ghost" data-a="basketMenu" aria-label="More options">${I.more}</button></header>
     <main>
+      <label class="field"><span>Heading (printed on top — leave empty for none)</span><input class="input notehead" data-nf="title" maxlength="80" value="${esc(n.title)}" placeholder="e.g. Medicines, Amma's list, Note for Ravi"></label>
+      <div class="pills insbar" role="toolbar" aria-label="Quick insert">${ins.map(([v, l]) => `<button class="pill" data-ins="${esc(v)}" aria-label="Insert ${esc(l)}">${esc(l)}</button>`).join('')}</div>
       <label class="sr" for="noteText">Note text</label>
-      <textarea id="noteText" class="notepad" data-note="1" spellcheck="false" placeholder="Type or paste anything, one line at a time.&#10;&#10;தக்காளி - அரை கிலோ&#10;Onion 1 kg&#10;Coriander - 1 bunch&#10;Paracetamol 500 - 3 tablets&#10;Please call me after 6 pm.">${esc(L.text || '')}</textarea>
-      <p class="small muted" style="margin:0;text-align:center">Each line you type becomes a line on the page. Long lines wrap to the next line. Any language works.</p>
+      <textarea id="noteText" class="notepad paper-${n.paperColor}" data-note="1" spellcheck="false" style="color:${INK_COLORS[n.ink]}" placeholder="Type or paste anything, one line at a time.&#10;&#10;தக்காளி - அரை கிலோ&#10;Onion 1 kg&#10;* Paracetamol 500 - after food&#10;[ ] Pay electricity bill&#10;Please call me after 6 pm.">${esc(L.text || '')}</textarea>
+      <p class="small muted" style="margin:0">Each line you type becomes a line on the page; long lines wrap. Start a line with <b>*</b> to highlight it, or <b>[ ]</b> for a tick box (<b>[x]</b> for ticked).</p>
+      <div class="between"><span class="h2">Page view</span><label class="toggle"><input type="checkbox" data-a="notePV" ${ui.notePV ? 'checked' : ''} aria-label="Show page view while typing"><i></i></label></div>
+      ${ui.notePV ? `<div class="pages" id="notePages"><div class="small muted" style="text-align:center">Drawing…</div></div>` : ''}
+      <details class="card" id="noteStyle" ${ui.noteStyleOpen ? 'open' : ''}><summary class="h2" style="cursor:pointer">Page style</summary>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+          <div class="set-row"><span class="lbl">Show date</span><label class="toggle"><input type="checkbox" data-nf="showDate" ${n.showDate ? 'checked' : ''} aria-label="Show date"><i></i></label></div>
+          <div><div class="cap" style="margin-bottom:6px">Ink colour</div><div class="swatches">${[['blue', 'Dark blue'], ['royal', 'Blue'], ['black', 'Black'], ['red', 'Red'], ['green', 'Green'], ['violet', 'Violet'], ['maroon', 'Maroon']].map(([v, l]) => sw('ink', v, l, INK_COLORS[v], '#fff')).join('')}</div></div>
+          <div><div class="cap" style="margin-bottom:6px">Paper</div>${seg('paper', [['ruled', 'Ruled'], ['plain', 'Plain'], ['squared', 'Squared'], ['margin', 'Margin']])}</div>
+          <div><div class="cap" style="margin-bottom:6px">Paper colour</div><div class="swatches">${sw('paperColor', 'white', 'White', '#fdfdfb', '#1b1d22')}${sw('paperColor', 'cream', 'Cream', '#fbf5e6', '#1b1d22')}${sw('paperColor', 'yellow', 'Yellow', '#fff6cf', '#1b1d22')}</div></div>
+          <div><div class="cap" style="margin-bottom:6px">Numbering</div>${seg('bullets', [['none', 'None'], ['num', '1. 2. 3.'], ['dot', '•  Dots']])}</div>
+          <div><div class="cap" style="margin-bottom:6px">Text size</div>${seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])}</div>
+          <label class="field"><span>Signature (optional, after the last line)</span><input class="input" data-nf="sign" maxlength="80" value="${esc(n.sign)}" placeholder="e.g. — Amma, Thank you"></label>
+        </div></details>
     </main>
     <div class="actionbar"><button class="btn" data-a="clearNote" ${hasContent(L) ? '' : 'disabled'}>Clear</button><button class="btn primary" style="flex:1" data-a="go" data-s="preview" id="notePreview" ${hasContent(L) ? '' : 'disabled'}>Preview &amp; share ${I.arrow}</button></div>`;
 }
+const INK_LIST = [['blue', 'Dark blue'], ['royal', 'Blue'], ['black', 'Black'], ['red', 'Red'], ['green', 'Green'], ['violet', 'Violet'], ['maroon', 'Maroon']];
+const INK_COLORS = { blue: '#18215c', royal: '#1d46b4', black: '#1c1c1c', red: '#c0262d', green: '#17703a', violet: '#5b2a9e', maroon: '#7a1f2b' };
+/* live page view under the note editor */
+const NotePV = {
+  t: 0, token: 0,
+  schedule(ms = 600) { clearTimeout(this.t); this.t = setTimeout(() => this.draw(), ms); },
+  async draw() {
+    const box = $('#notePages'); if (!box || !isNote(S.current)) return;
+    const my = ++this.token;
+    if (!hasContent(S.current)) { box.innerHTML = '<div class="small muted" style="text-align:center">Start typing to see the page.</div>'; return; }
+    try {
+      const cs = await SBExport.render(Preview.opts());
+      if (my !== this.token || !$('#notePages')) return;
+      $('#notePages').innerHTML = cs.map((c, i) => `<img src="${c.toDataURL('image/jpeg', .8)}" alt="Page ${i + 1} of ${cs.length}">`).join('');
+    } catch (e) { box.textContent = 'Could not draw the page.'; }
+  }
+};
 function homeResults() {
   if (!ui.homeQ.trim()) return '';
   const res = searchProducts(ui.homeQ, 8), lang = langOf();
@@ -593,6 +637,8 @@ const SETTINGS = {
   design() {
     const st = S.settings;
     return `<div class="card"><h2 class="h2" style="margin-bottom:10px">Bill style</h2><div class="themes">${SBExport.THEMES.map(t => `<button class="${st.billTheme === t.id ? 'on' : ''}" data-a="setVal" data-k="billTheme" data-v="${t.id}" style="background:${t.swatch};color:${t.swatchInk};border-color:${t.swatchLine}">${t.name}</button>`).join('')}</div></div>
+    <div class="card"><h2 class="h2">Pen colour</h2><p class="small muted" style="margin:4px 0 10px">Ink for the handwritten styles (Notebook and Pastel Pink). Each list can also pick its own on the Preview screen.</p>
+      <div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${st.billInk === v ? 'on' : ''}" data-a="setVal" data-k="billInk" data-v="${v}" aria-pressed="${st.billInk === v}" style="background:${INK_COLORS[v]};color:#fff">${l}</button>`).join('')}</div></div>
     <div class="card"><h2 class="h2" style="margin-bottom:10px">Bill font</h2><div class="fontpick">
       <button class="${st.font === 'Font1' ? 'on' : ''}" data-a="setVal" data-k="font" data-v="Font1"><span class="aa" style="font-family:'SB Font1'">Aa</span><small>Font 1</small></button>
       <button class="${st.font === 'Font2' ? 'on' : ''}" data-a="setVal" data-k="font" data-v="Font2"><span class="aa" style="font-family:'SB Font2'">Aa</span><small>Font 2</small></button>
@@ -720,7 +766,7 @@ async function confirmLeaveCurrent() {
 async function saveCurrent(asNew) {
   const c = S.current;
   if (!c.saved || asNew) {
-    const name = await dialog({ title: asNew ? 'Save as a new ' + (isNote(c) ? 'note' : 'list') : 'Save ' + (isNote(c) ? 'note' : 'list'), input: { value: ['New list', 'New bill', 'New note'].includes(c.name) ? '' : (asNew ? c.name + ' (copy)' : c.name), placeholder: 'e.g. Weekly veggies' }, ok: 'Save' });
+    const name = await dialog({ title: asNew ? 'Save as a new ' + (isNote(c) ? 'note' : 'list') : 'Save ' + (isNote(c) ? 'note' : 'list'), input: { value: ['New list', 'New bill', 'New note'].includes(c.name) ? (isNote(c) ? noteOpts(c).title : '') : (asNew ? c.name + ' (copy)' : c.name), placeholder: 'e.g. Weekly veggies' }, ok: 'Save' });
     if (!name) return false;
     if (asNew) { c.id = uid('l'); c.createdAt = now(); c.template = false; }
     c.name = name.slice(0, 80);
@@ -1054,7 +1100,7 @@ function cleanList(l) {
   if (!l || typeof l !== 'object') return null;
   if (!Array.isArray(l.rows)) { if (l.mode !== 'note') return null; l = Object.assign({}, l, { rows: [] }); }
   const num = v => Number.isFinite(v) && v >= 0 && v <= 1e9 ? Math.round(v) : 0;
-  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: ['bill', 'note'].includes(l.mode) ? l.mode : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), text: typeof l.text === 'string' ? l.text.slice(0, 20000) : '', lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
+  return { id: uid('l'), name: String(l.name || 'Imported list').slice(0, 80), mode: ['bill', 'note'].includes(l.mode) ? l.mode : 'shop', rows: l.rows.map(cleanRow).filter(Boolean), text: typeof l.text === 'string' ? l.text.slice(0, 20000) : '', note: l.mode === 'note' ? noteOpts(l) : undefined, lang: typeof l.lang === 'string' ? l.lang : null, headerId: typeof l.headerId === 'string' ? l.headerId : null, theme: SBExport.THEMES.some(t => t.id === l.theme) ? l.theme : null, ink: SBExport.INKS[l.ink] ? l.ink : null, discount: num(l.discount), delivery: num(l.delivery), template: !!l.template, saved: true, dirty: false, createdAt: now(), updatedAt: now() };
 }
 /* merge incoming products; returns id remap (incoming id -> local id) */
 function mergeProducts(incoming, { overwrite = false } = {}) {
@@ -1161,7 +1207,7 @@ const Preview = {
     const lang = langOf();
     const rows = L.rows.map(r => { const p = prod(r.pid); return { name: r.override || pName(p, lang), en: p ? p.names.en : '', img: art(p), qtyText: S.settings.qtyStyle === 'words' ? qtyWords(r) : qtyUnits(r), qty: r.qty, unit: r.unit, rate: r.rate, rateUnit: r.rateUnit || defRateUnit(r.unit), amount: amountOf(r), done: !!r.done }; });
     const t = totals(L);
-    return { rows, text: L.text || '', header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: perPageOf(L), subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
+    return { rows, text: L.text || '', note: isNote(L) ? noteOpts(L) : null, ink: L.ink || S.settings.billInk, header, mode: L.mode, theme: L.theme || S.settings.billTheme, font: S.settings.font, perPage: perPageOf(L), subtotals: S.settings.subtotals, discount: L.discount || 0, delivery: L.delivery || 0, itemsTotal: t.items, total: t.total, money, date: new Date() };
   },
   async refresh() {
     const my = ++this.token; const box = $('#pages'), st = $('#pvStatus');
@@ -1235,7 +1281,7 @@ const A = {
     const mode = el.dataset.mode;
     const tpls = S.lists.filter(l => l.template && l.mode === mode);
     if (tpls.length) {
-      const pick = await menuSheet(mode === 'bill' ? 'New vendor bill' : 'New shopping list', [{ label: 'Start empty', v: '' }, ...tpls.map(t => ({ label: 'From template: ' + t.name, v: t.id }))]);
+      const pick = await menuSheet(mode === 'bill' ? 'New vendor bill' : mode === 'note' ? 'Write a note' : 'New shopping list', [{ label: 'Start empty', v: '' }, ...tpls.map(t => ({ label: 'From template: ' + t.name, v: t.id }))]);
       if (pick === null) return;
       if (pick) { const t = S.lists.find(x => x.id === pick); const c = clone(t); Object.assign(c, { id: uid('l'), saved: false, template: false, dirty: false, createdAt: now(), updatedAt: now() }); c.rows.forEach(r => r.done = false); S.current = c; persist(); tab('basket'); return; }
     }
@@ -1257,6 +1303,7 @@ const A = {
     if (n) { S.current.name = n.slice(0, 80); touch(); if (S.current.saved) { const i = S.lists.findIndex(l => l.id === S.current.id); if (i >= 0) { S.lists[i].name = S.current.name; } } refreshKeepScroll(); }
   },
   saveList: () => saveCurrent(false),
+  noteSet(el) { S.current.note = Object.assign(noteOpts(S.current), { [el.dataset.k]: el.dataset.v }); touch(); refreshKeepScroll(); },
   async clearNote() { if (await dialog({ title: 'Clear the note?', msg: 'All the text will be removed. Saved copies are not affected.', ok: 'Clear', danger: true })) { S.current.text = ''; touch(); refreshKeepScroll(); } },
   async basketMenu() {
     const c = S.current;
@@ -1265,6 +1312,7 @@ const A = {
       ...(c.saved ? [{ label: 'Save as a new ' + (isNote(c) ? 'note' : 'list'), v: 'saveNew' }] : []),
       { label: 'Rename', v: 'rename' },
       { label: 'Send editable ' + (isNote(c) ? 'note' : 'list') + ' file (JSON)', v: 'json' },
+      ...(isNote(c) ? [{ label: c.template ? 'Stop using as template' : 'Use as template', v: 'tpl' }, ...(S.lists.some(l => l.template && l.mode === 'note') ? [{ label: 'Start from a template', v: 'fromTpl' }] : [])] : []),
       { label: 'Import a list file', v: 'import' },
       { label: 'Open saved lists', v: 'saved' },
       ...(c.rows.length ? [{ label: 'Clear all items', v: 'clear', danger: true }] : [])
@@ -1276,6 +1324,12 @@ const A = {
     else if (k === 'json') { if (!hasContent(c)) toast(isNote(c) ? 'The note is empty' : 'The list is empty'); else shareListJson(c); }
     else if (k === 'import') importFile();
     else if (k === 'saved') go('saved');
+    else if (k === 'tpl') { c.template = !c.template; if (c.saved) { const i = S.lists.findIndex(l => l.id === c.id); if (i >= 0) S.lists[i].template = c.template; persist(); toast(c.template ? 'Kept as a template' : 'No longer a template'); refreshKeepScroll(); } else { c.dirty = true; if (!(await saveCurrent(false))) c.template = false; } }
+    else if (k === 'fromTpl') {
+      const tpls = S.lists.filter(l => l.template && l.mode === 'note');
+      const id = await menuSheet('Start from a template', tpls.map(t => ({ label: t.name, v: t.id })));
+      if (id && (await confirmLeaveCurrent())) { const t = clone(S.lists.find(x => x.id === id)); Object.assign(t, { id: uid('l'), saved: false, template: false, dirty: false, createdAt: now(), updatedAt: now() }); S.current = t; persist(); refreshKeepScroll(); }
+    }
     else if (k === 'clear') { if (await dialog({ title: 'Clear all items?', msg: `Remove all ${c.rows.length} items from “${c.name}”? Saved copies are not affected.`, ok: 'Clear', danger: true })) { c.rows = []; touch(); refreshKeepScroll(); } }
   },
   async listMenu(el) {
@@ -1351,15 +1405,33 @@ async function storageInfo() {
   el.textContent = txt;
 }
 
+/* quick-insert buttons keep the keyboard open and type at the cursor */
+document.addEventListener('pointerdown', e => { if (e.target.closest('[data-ins]')) e.preventDefault(); });
+function insertInNote(v) {
+  const ta = $('#noteText'); if (!ta) return;
+  if (v === '@date') v = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const st = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? st;
+  if (v.endsWith(' ') && v.length <= 4 && /[\[*]/.test(v[0])) { const ls = ta.value.lastIndexOf('\n', st - 1) + 1; ta.setRangeText(v, ls, ls, 'end'); }
+  else { const prev = ta.value.slice(0, st).slice(-1); if (prev && /[^\s(]/.test(prev) && /^[0-9₹A-Za-z]/.test(v) && !/^₹/.test(v) || (prev && /[^\s]/.test(prev) && /^\d+ /.test(v))) v = ' ' + v; ta.setRangeText(v, st, en, 'end'); }
+  ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('toggle', e => { if (e.target.id === 'noteStyle') ui.noteStyleOpen = e.target.open; }, true);
 /* ---------- event wiring ---------- */
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-ins]')) { insertInNote(e.target.closest('[data-ins]').dataset.ins); return; }
   const el = e.target.closest('[data-a]'); if (!el || drag) return;
+  if (el.tagName === 'INPUT') return;
   const f = A[el.dataset.a]; if (f) { e.preventDefault(); f(el, e); }
 });
 let inT = 0;
 document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.nf && e.target.type !== 'checkbox') {
+    S.current.note = Object.assign(noteOpts(S.current), { [e.target.dataset.nf]: e.target.value.slice(0, 80) }); touch();
+    if (ui.notePV) NotePV.schedule(); return;
+  }
   if (e.target.dataset && e.target.dataset.note) {
     S.current.text = e.target.value.slice(0, 20000); touch();
+    if (ui.notePV) NotePV.schedule();
     const has = hasContent(S.current), n = noteLines(S.current);
     const pv = $('#notePreview'); if (pv) pv.disabled = !has;
     const cl = $('[data-a=clearNote]'); if (cl) cl.disabled = !has;
@@ -1378,6 +1450,8 @@ document.addEventListener('input', e => {
   }, 120);
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset.nf === 'showDate') { S.current.note = Object.assign(noteOpts(S.current), { showDate: e.target.checked }); touch(); if (ui.notePV) NotePV.schedule(50); return; }
+  if (e.target.dataset.a === 'notePV') { ui.notePV = e.target.checked; refreshKeepScroll(); return; }
   const k = e.target.dataset.ch; if (!k) return;
   const v = e.target.value;
   if (k.startsWith('tog-')) { S.settings[k.slice(4)] = e.target.checked; if (k === 'tog-pinch') applyPinch(); persist(); return; }
@@ -1388,6 +1462,7 @@ document.addEventListener('change', e => {
   else if (k === 'set-perPage' || k === 'pv-per') { const n = Math.round(+v); S.settings.perPage = Number.isFinite(n) ? Math.max(1, Math.min(40, n)) : 12; e.target.value = S.settings.perPage; }
   else if (k === 'pv-lang') { S.current.lang = v; touch(); }
   else if (k === 'pv-theme') { S.current.theme = v; touch(); }
+  else if (k === 'pv-ink') { S.current.ink = v; touch(); }
   else if (k === 'pv-header') { S.current.headerId = v; touch(); }
   else if (k === 'discount' || k === 'delivery') { const m = parseMoney(v); if (isNaN(m)) { toast('Enter a valid amount'); e.target.value = ''; return; } S.current[k] = m || 0; touch(); }
   persist();

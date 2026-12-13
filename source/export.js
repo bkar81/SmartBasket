@@ -68,6 +68,38 @@ const SBExport = (() => {
     ctx.beginPath(); ctx.moveTo(x1, y); ctx.quadraticCurveTo((x1 + x2) / 2, y + 5, x2, y - 2); ctx.stroke(); ctx.restore();
   }
   const NOTE_X = 70, NOTE_SIZE = 48;
+  /* note page looks: paper, ink and text size */
+  const INKS = { blue: '#18215c', royal: '#1d46b4', black: '#1c1c1c', red: '#c0262d', green: '#17703a', violet: '#5b2a9e', maroon: '#7a1f2b' };
+  const PAPERS = { white: '#fdfdfb', cream: '#fbf5e6', yellow: '#fff6cf' };
+  const SIZES = { s: { size: 40, LH: 72 }, m: { size: 48, LH: 86 }, l: { size: 58, LH: 102 } };
+  function noteTheme(n) {
+    const ink = INKS[n.ink] || INKS.blue;
+    return { id: 'note-' + n.paper, name: 'Note', kind: 'note', bg: PAPERS[n.paperColor] || PAPERS.white, rule: n.paperColor === 'yellow' ? '#e3d9a8' : '#d6dfec', ink, sub: ink, soft: '#5d6680', accent: ink, multi: true, paper: n.paper };
+  }
+  /* turn typed text into page rows: numbering, * highlight, [ ] tick boxes, hanging indent for wrapped lines */
+  function noteRows(ctx, fam, o, x0, size) {
+    const n = o.note || {}; const rows = []; let num = 0;
+    setFont(ctx, fam, size);
+    const lines = String(o.text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+    for (let raw of lines) {
+      raw = raw.replace(/\s+$/, '');
+      if (!raw.trim()) { rows.push({ text: '' }); continue; }
+      let hl = false, box = null, t = raw;
+      const lead = t.match(/^\s*/)[0]; t = t.slice(lead.length);
+      if (/^\*\s*/.test(t)) { hl = true; t = t.replace(/^\*\s*/, ''); }
+      const bm = t.match(/^\[( |x|X|✓)?\]\s*/);
+      if (bm) { box = bm[1] && bm[1].trim() ? 'done' : 'empty'; t = t.slice(bm[0].length); }
+      let pre = '';
+      if (!box && n.bullets === 'num') pre = (++num) + '. ';
+      else if (!box && n.bullets === 'dot') pre = '•  ';
+      const indent = ctx.measureText(lead).width;
+      const preW = box ? size * 0.95 : (pre ? ctx.measureText(pre).width : 0);
+      const parts = wrapLine(ctx, fam, t, W - x0 - indent - preW - 40, size);
+      parts.forEach((p, i) => rows.push({ text: p, pre: i ? '' : pre, box: i ? null : box, hl, tx: x0 + indent + preW, px: x0 + indent }));
+    }
+    while (rows.length && !rows[rows.length - 1].text && !rows[rows.length - 1].box) rows.pop();
+    return rows.length ? rows : [{ text: '' }];
+  }
   /* wrap one typed line to the page width; very long words are broken by letter */
   function wrapLine(ctx, fam, text, maxW, size) {
     setFont(ctx, fam, size);
@@ -96,16 +128,17 @@ const SBExport = (() => {
 
   async function render(o) {
     await loadFonts(o.font);
-    const th = THEMES.find(t => t.id === o.theme) || THEMES[0];
+    let th = THEMES.find(t => t.id === o.theme) || THEMES[0];
+    if (o.ink && INKS[o.ink] && th.kind === 'note') th = Object.assign({}, th, { ink: INKS[o.ink], sub: INKS[o.ink] });
     const fam = family(o.font);
     let rows = o.rows;
     if (o.mode === 'note') {
       /* free text: every typed line becomes one or more ruled lines (long lines wrap) */
-      const m = document.createElement('canvas').getContext('2d');
-      rows = [];
-      String(o.text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n').forEach(line => wrapLine(m, fam, line.replace(/\s+$/, ''), W - NOTE_X - 40, NOTE_SIZE).forEach(t => rows.push({ text: t })));
-      while (rows.length && !rows[rows.length - 1].text) rows.pop();
-      if (!rows.length) rows = [{ text: '' }];
+      const n = o.note || {}; th = noteTheme(n);
+      const sz = SIZES[n.size] || SIZES.m;
+      const x0 = n.paper === 'margin' ? 122 : NOTE_X;
+      o = Object.assign({}, o, { _note: { LH: sz.LH, size: sz.size, x0 }, header: { title: String(n.title || '').trim(), details: '', footer: '', showDate: n.showDate !== false, align: 'center', titleStyle: 'multi', logo: '' } });
+      rows = noteRows(document.createElement('canvas').getContext('2d'), fam, o, x0, sz.size);
     }
     const pages = paginate(rows, o.perPage);
     const imgs = new Map();
@@ -116,7 +149,7 @@ const SBExport = (() => {
   }
 
   function drawPage(o, th, fam, rows, pi, pageCount, imgs) {
-    const LH = th.kind === 'note' ? 86 : 84;
+    const LH = o._note ? o._note.LH : th.kind === 'note' ? 86 : 84;
     const PAD = 40, M = 44;
     const h = o.header || {};
     const bill = o.mode === 'bill';
@@ -129,7 +162,8 @@ const SBExport = (() => {
     details.forEach((d, i) => slots.push({ t: 'detail', text: d, last: i === details.length - 1 }));
     if (dateStr) slots.push({ t: 'date' });
     if (th.kind === 'table') slots.push({ t: 'gap' });
-    rows.forEach(r => slots.push(o.mode === 'note' ? { t: 'line', text: r.text } : { t: 'item', r }));
+    rows.forEach(r => slots.push(o.mode === 'note' ? { t: 'line', r } : { t: 'item', r }));
+    if (o.mode === 'note' && last && o.note && String(o.note.sign || '').trim()) slots.push({ t: 'gapline' }, { t: 'sign' });
     if (bill) {
       const pageSum = rows.reduce((a, r) => a + (r.amount || 0), 0);
       if (pageCount > 1 && o.subtotals) slots.push({ t: 'sum', label: last ? 'This page' : 'Page total', v: pageSum });
@@ -154,9 +188,15 @@ const SBExport = (() => {
     const titleLines = h.title ? 2 : 0;
     const headLines = titleLines + details.length + (dateStr ? 1 : 0);
     if (th.band && headLines) { ctx.fillStyle = th.band; ctx.fillRect(0, 0, W, lineY(headLines) + 14); }
-    if (th.kind === 'note') {
+    if (th.kind === 'note' && th.paper !== 'plain') {
+      if (th.paper === 'squared') {
+        ctx.strokeStyle = th.rule; ctx.lineWidth = 1; const g = LH / 2;
+        for (let x = (W % g) / 2; x < W; x += g) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); ctx.stroke(); }
+        for (let y = PAD + LH - g * Math.floor((PAD + LH) / g); y < H; y += g) { ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); ctx.stroke(); }
+      }
       ctx.strokeStyle = th.rule; ctx.lineWidth = 2;
       for (let y = PAD + LH; y < H - 6; y += LH) { ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); ctx.stroke(); }
+      if (th.paper === 'margin') { ctx.strokeStyle = '#e8a3a3'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(100.5, 0); ctx.lineTo(100.5, H); ctx.stroke(); }
     }
     const alignX = h.align === 'left' ? M : W / 2;
     let k = 0;
@@ -187,8 +227,23 @@ const SBExport = (() => {
         setFont(ctx, fam, 34); ctx.fillStyle = th.band ? th.bandSub : th.soft; ctx.textAlign = h.align === 'left' ? 'left' : 'center';
         ctx.fillText(dateStr, alignX, base);
       } else if (s.t === 'line') {
-        if (s.text) { setFont(ctx, fam, NOTE_SIZE); ctx.fillStyle = th.ink; ctx.textAlign = 'left'; ctx.fillText(s.text, NOTE_X, base); }
+        const r = s.r, nt = o._note || { size: NOTE_SIZE, x0: NOTE_X }, size = nt.size;
+        setFont(ctx, fam, size); ctx.textAlign = 'left';
+        const tx = r.tx != null ? r.tx : nt.x0;
+        if (r.hl && r.text) { const w = ctx.measureText(r.text).width; ctx.fillStyle = 'rgba(255,221,64,.55)'; ctx.fillRect(tx - 6, base - size * .78, w + 12, size * .98); }
+        if (r.box) {
+          const bs = size * .62, bx = r.px, by = base - bs;
+          ctx.strokeStyle = th.ink; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bs, bs);
+          if (r.box === 'done') { ctx.beginPath(); ctx.moveTo(bx + bs * .18, by + bs * .52); ctx.lineTo(bx + bs * .42, by + bs * .78); ctx.lineTo(bx + bs * .86, by + bs * .2); ctx.stroke(); }
+        }
+        ctx.fillStyle = th.ink;
+        if (r.pre) ctx.fillText(r.pre, r.px, base);
+        if (r.text) ctx.fillText(r.text, tx, base);
         if (th.kind === 'table') { ctx.strokeStyle = th.rule; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + .5); ctx.lineTo(W - M, y + .5); ctx.stroke(); }
+      } else if (s.t === 'sign') {
+        const size = (o._note ? o._note.size : NOTE_SIZE) + 4;
+        const f = fit(ctx, fam, String(o.note.sign).trim(), W - 2 * M, size, 28);
+        ctx.fillStyle = th.ink; ctx.textAlign = 'right'; ctx.fillText(f.text, W - 60, base);
       } else if (s.t === 'item') {
         const r = s.r; const im = imgs.get(r.img);
         drawImageIn(ctx, im, picX, y - LH + 2, picW, LH);
@@ -297,5 +352,5 @@ const SBExport = (() => {
     return '﻿' + [title, ...lines].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n';
   }
 
-  return { THEMES, MULTI, render, pdf, csv, loadFonts, family, paginate };
+  return { THEMES, MULTI, INKS, render, pdf, csv, loadFonts, family, paginate };
 })();

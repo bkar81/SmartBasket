@@ -1,4 +1,4 @@
-# Smart Basket™ 1.1.0 — test report
+# Smart Basket™ 1.2.0 — test report
 
 Tested on 13 Dec 2026 in Chromium (Playwright) with a phone-size screen (400×860), in two ways: served over HTTP as GitHub Pages serves it, and opened directly as a single `index.html` file. These are real results from automated runs; they do not replace a check on real phones.
 
@@ -15,6 +15,8 @@ Tested on 13 Dec 2026 in Chromium (Playwright) with a phone-size screen (400×86
 | Backup | Full backup export works (pictures are built in, so backups stay small) | Pass |
 | Upgrade from test builds | Older saved data moves to the final catalogue. Items still used in saved lists are kept, unused old items are removed, and favourites, rates and custom names are kept. Telugu/Malayalam names are removed; the name setting falls back to English | Pass |
 | Write a note (1.1.0) | Typed/pasted Tamil, English and Hindi lines, a blank line, a long passage (wraps onto following lines) and a very long word (broken at the edge); 18 lines per page → 2 pages, heading repeated, “Page 1 of 2”; Notebook and Classic Green styles; PDF and CSV; saved, reloaded, shared as a file and imported into the standalone file; picking produce while a note is open starts a new shopping list | Pass |
+| Note extras (1.2.0) | Typed heading “Medicines” printed on top (no list heading); date on/off; ink colours; ruled, squared and margin paper; cream paper; 1. 2. 3. and • numbering with hanging indent on wrapped lines; * highlight; [ ] and [x] tick boxes; signature on the last page; Large text; live page view updates while typing; ½/¼/₹/date quick inserts at the cursor; Use as template → offered when starting a new note; settings saved and restored after reload | Pass |
+| Pen colours on lists (1.2.0) | Notebook vendor bill drawn in violet, red and blue; Pen colour on the Preview screen and in Settings → Bill design | Pass |
 | Earlier checks (beta, same code) | Pagination (12 + 7, no “Page 1 of 1”), six bill styles, light/dark themes, saved lists, templates, history, import safety (ID clashes, unsafe SVG removed), CSV formula protection, back button | Pass |
 
 ## Not tested here
