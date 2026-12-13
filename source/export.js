@@ -86,12 +86,13 @@ const SBExport = (() => {
     for (let raw of lines) {
       raw = raw.replace(/\s+$/, '');
       if (!raw.trim()) { rows.push({ text: '' }); continue; }
-      let hl = false, box = null, t = raw;
+      let hl = false, box = null, t = raw, own = null;
       const lead = t.match(/^\s*/)[0]; t = t.slice(lead.length);
+      const cm = t.match(/^\{c=(\w+)\}\s*/); if (cm) { own = INKS[cm[1]] || null; t = t.slice(cm[0].length); }
       const hm = t.match(/^#+\s*(.*)$/);
-      if (hm && hm[1].trim()) {
-        const name = hm[1].trim(); const key = name.toLowerCase();
-        const color = INKS[secColors[key]] || pal[secIdx++ % pal.length];
+      if (hm && hm[1].replace(/\u200b/g, '').trim()) {
+        const name = hm[1].replace(/\u200b/g, '').trim(); const key = name.toLowerCase();
+        const color = own || INKS[secColors[key]] || pal[secIdx++ % pal.length];
         section = { name, color }; num = 0;
         rows.push({ head: true, text: name, color, tx: x0 }); continue;
       }
@@ -100,6 +101,8 @@ const SBExport = (() => {
       if (/^\*\s*/.test(t)) { hl = true; t = t.replace(/^\*\s*/, ''); }
       const bm = t.match(/^\[( |x|X|✓)?\]\s*/);
       if (bm) { box = bm[1] && bm[1].trim() ? 'done' : 'empty'; t = t.slice(bm[0].length); }
+      t = t.replace(/^\u200b/, '');
+      if (!t.trim() && !box && !must) { rows.push({ text: '' }); continue; }
       let pre = '';
       if (!box && n.bullets === 'num') pre = (++num) + '. ';
       else if (!box && n.bullets === 'dot') pre = '•  ';
@@ -107,7 +110,7 @@ const SBExport = (() => {
       const starW = must ? size * 0.8 : 0;
       const preW = (box ? size * 0.95 : (pre ? ctx.measureText(pre).width : 0)) + starW;
       const parts = wrapLine(ctx, fam, t, W - x0 - indent - preW - 40, size);
-      const color = section ? section.color : must ? (o.must && o.must.ink) : null;
+      const color = own || (section ? section.color : must ? (o.must && o.must.ink) : null);
       parts.forEach((p, i) => rows.push({ text: p, pre: i ? '' : pre, box: i ? null : box, hl, must: must && !i, color, section: section && section.name, tx: x0 + indent + preW, px: x0 + indent, sx: x0 + indent + preW - starW }));
     }
     while (rows.length && !rows[rows.length - 1].text && !rows[rows.length - 1].box && !rows[rows.length - 1].head) rows.pop();
@@ -402,10 +405,23 @@ const SBExport = (() => {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
+  /* note line without its formatting marks, for CSV */
+  function plainLine(t) {
+    let s = String(t).replace(/^\s*\{c=\w+\}\s*/, '');
+    if (/^#+\s*/.test(s)) return s.replace(/^#+\s*/, '').replace(/\u200b/g, '');
+    let ch = '';
+    for (;;) {
+      if (/^!\s*/.test(s)) { ch += '★ '; s = s.replace(/^!\s*/, ''); continue; }
+      if (/^\*\s*/.test(s)) { s = s.replace(/^\*\s*/, ''); continue; }
+      const b = s.match(/^\[( |x|X|✓)?\]\s*/); if (b) { ch = (b[1] && b[1].trim() ? '[x] ' : '[ ] ') + ch; s = s.slice(b[0].length); continue; }
+      break;
+    }
+    return ch + s.replace(/\u200b/g, '');
+  }
   function csv(o, list) {
     if (o.mode === 'note') {
-      const title = [o.header && o.header.title || '', list && list.name || ''];
-      return '\uFEFF' + [title, ...String(o.text || '').replace(/\r\n?/g, '\n').split('\n').map(t => [t])].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n';
+      const title = [o.note && o.note.title || '', list && list.name || ''];
+      return '\uFEFF' + [title, ...String(o.text || '').replace(/\r\n?/g, '\n').split('\n').map(t => [plainLine(t)])].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n';
     }
     const rupees = p => p == null ? '' : (p / 100).toFixed(2);
     const head = ['#', 'Item', 'English name', 'Quantity', 'Unit', 'Quantity (as written)', 'Rate (₹)', 'Rate per', 'Amount (₹)', 'Bought'];
@@ -422,5 +438,5 @@ const SBExport = (() => {
     return '﻿' + [title, ...lines].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n';
   }
 
-  return { THEMES, MULTI, INKS, render, pdf, csv, loadFonts, family, paginate };
+  return { plainLine, THEMES, MULTI, INKS, render, pdf, csv, loadFonts, family, paginate };
 })();

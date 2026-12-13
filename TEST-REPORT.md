@@ -1,4 +1,4 @@
-# Smart Basket™ 1.3.0 — test report
+# Smart Basket™ 1.4.0 — test report
 
 Tested on 13 Dec 2026 in Chromium (Playwright) with a phone-size screen (400×860), in two ways: served over HTTP as GitHub Pages serves it, and opened directly as a single `index.html` file. These are real results from automated runs; they do not replace a check on real phones.
 
@@ -18,6 +18,7 @@ Tested on 13 Dec 2026 in Chromium (Playwright) with a phone-size screen (400×86
 | Note extras (1.2.0) | Typed heading “Medicines” printed on top (no list heading); date on/off; ink colours; ruled, squared and margin paper; cream paper; 1. 2. 3. and • numbering with hanging indent on wrapped lines; * highlight; [ ] and [x] tick boxes; signature on the last page; Large text; live page view updates while typing; ½/¼/₹/date quick inserts at the cursor; Use as template → offered when starting a new note; settings saved and restored after reload | Pass |
 | Pen colours on lists (1.2.0) | Notebook vendor bill drawn in violet, red and blue; Pen colour on the Preview screen and in Settings → Bill design | Pass |
 | Pro mode (1.3.0) | Groups made in My groups (Sambar, Guests), items assigned from the item sheet, must-buy switch; Basket shows items by group with ★ Must tags; image shows coloured group headings, “Others”, ★ in dark red, Must buy on top inside each group, key line; 5 per page splits into 2 pages with “Guests (contd.)”; note with # Vegetables / # Fruits / # Medicines sections in their own colours and ! lines starred | Pass |
+| Notepad toolbar (1.4.0) | Typed lines and used Section, Must, Colour (red section), Tick, Mark, List numbering, Insert ½ and kg, Undo; Enter keeps tick boxes and colour, not the star; Enter on an empty tick line ends the checklist; tapping a box ticks it; pasting 3 lines splits them (a pasted “#…” stays plain text); View and Page panel; output page matches the editor; notes from 1.2/1.3 with # ! [ ] * marks open formatted | Pass |
 | Earlier checks (beta, same code) | Pagination (12 + 7, no “Page 1 of 1”), six bill styles, light/dark themes, saved lists, templates, history, import safety (ID clashes, unsafe SVG removed), CSV formula protection, back button | Pass |
 
 ## Not tested here

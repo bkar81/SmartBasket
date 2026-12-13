@@ -1,7 +1,7 @@
 /* Smart Basket™ — Your Shopping Companion. Developed by BK.
    Offline-first PWA: no network calls, no tracking. Data lives in IndexedDB on this device. */
 'use strict';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const CATALOG_VERSION = 'catalog-1.0.0';
 const STORE_KEY = 'state';
 
@@ -49,7 +49,7 @@ const DOCS = {
 <h4>Add items</h4><p>Tap <b>Add items</b>, pick an item, then set the quantity with the quick buttons (100 g – 2 kg) or type any amount such as 580 g or 1.017 kg. Choose kg, g, piece, dozen, bunch, packet or your own unit. <b>Show as</b> renames an item for this list only.</p>
 <h4>Shopping list or vendor bill</h4><p>A shopping list has no prices: tick items as you buy them. A vendor bill adds rate, amount, discount, delivery and total. Rates are per kg for weights and per piece, dozen, bunch or packet otherwise.</p>
 <h4>Share</h4><p>Tap <b>Preview &amp; share</b>. Choose the names, bill style, heading and items per page, then share to WhatsApp or download PNG, JPEG, PDF or CSV. Long lists split into pages and every page repeats the heading.</p>
-<h4>Write a note</h4><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Type the note's own heading at the top. Start a line with <b>*</b> to highlight it, <b>[ ]</b> for a tick box or <b>[x]</b> for a ticked one. Use the buttons above the page to add ½, ¼, ¾, ₹, kg or today's date. Under <b>Page style</b> choose ink colour, ruled, plain, squared or margin paper, paper colour, numbering, text size and a signature. Turn on <b>Page view</b> to see the handwritten page while typing. Pages, sharing, saving and templates work the same as for lists.</p>
+<h4>Write a note</h4><p>The toolbar at the bottom of a note works on the line where the cursor is (or the lines you select): <b>Tick</b> adds a tick box (tap the box to tick it), <b>Must</b> adds a ★, <b>Section</b> makes a coloured heading for the lines under it, <b>Colour</b> picks a pen colour for the line, <b>Mark</b> highlights it, <b>List</b> switches numbering, <b>Insert</b> adds ½ ¼ ¾ ₹ kg and the date, <b>View</b> shows the finished page and <b>Page</b> has paper, paper colour, pen colour, text size, date and signature.</p><p>On Home tap <b>Write a note</b> and type or paste anything: a list in any language (½ kilo, 1 kg, தக்காளி), medicines (“Paracetamol 500 – 3 tablets”), or a message. Each line becomes a line on the notebook page and long lines wrap. Type the note's own heading at the top. Start a line with <b>*</b> to highlight it, <b>[ ]</b> for a tick box or <b>[x]</b> for a ticked one. Use the buttons above the page to add ½, ¼, ¾, ₹, kg or today's date. Under <b>Page style</b> choose ink colour, ruled, plain, squared or margin paper, paper colour, numbering, text size and a signature. Turn on <b>Page view</b> to see the handwritten page while typing. Pages, sharing, saving and templates work the same as for lists.</p>
 <h4>★ Pro mode</h4><p>Turn on <b>Pro mode</b> in the Basket to make your own groups (Sambar, Guests, Festival…) and mark items <b>Must buy</b>. Each group prints as a heading in its own pen colour, must-buy items get a dark-red ★, and a key line explains the star. <b>Must buy on top</b> moves them first inside each group. In notes, start a line with <b>#</b> for a coloured section and <b>!</b> for must-buy. Simple lists stay exactly as before.</p>
 <h4>Save and reuse</h4><p>Save lists from the Basket. Saved lists can be reopened, copied, kept as templates or sent to family as a list file, which they import from Home → Saved lists.</p>
 <h4>Settings</h4><ul><li><b>General</b>: theme, default names, second line, your own name sets (for example “Vendor 1”).</li><li><b>Products</b>: correct names, add your own items and pictures.</li><li><b>Headings</b>: the title and any lines (name, address, phone) printed on top.</li><li><b>Bill design</b>: six styles, Font 1 / Font 2, “Half Kilo” or “500 g”, items per page.</li><li><b>Backup</b>: full backup and restore, product list and saved lists.</li></ul>
@@ -339,7 +339,7 @@ function noteOpts(l) {
 }
 
 /* ---------- UI state ---------- */
-const ui = { screen: 'home', stack: [], next: null, notePV: false, noteStyleOpen: false, homeQ: '', pickQ: '', pickCat: 'all', savedTab: 'saved', savedQ: '', setTab: 'general', prodQ: '', prodCat: 'all', pending: null };
+const ui = { screen: 'home', stack: [], next: null, noteColour: false, noteMore: false, notePV: false, noteStyleOpen: false, homeQ: '', pickQ: '', pickCat: 'all', savedTab: 'saved', savedQ: '', setTab: 'general', prodQ: '', prodCat: 'all', pending: null };
 const layers = [];
 const depth = () => ui.stack.length + layers.length;
 
@@ -365,7 +365,7 @@ function render() {
   renderNav();
   if (ui.screen === 'preview') Preview.refresh();
   if (ui.screen === 'basket' && ui.notePV && isNote(S.current)) NotePV.schedule(30);
-  const nt = $('#noteText'); if (nt) { nt.style.fontFamily = SBExport.family(S.settings.font); nt.style.height = 'auto'; nt.style.height = Math.max(360, nt.scrollHeight + 4) + 'px'; }
+  if ($('#ned')) NoteEd.mount(); else document.body.classList.remove('noting');
 }
 function refreshKeepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 
@@ -388,7 +388,7 @@ const SCREENS = {
     <div id="homeRes">${homeResults()}</div>
     ${isNote(cur) && hasContent(cur) ? `<div class="card" style="display:flex;flex-direction:column;gap:8px">
       <div class="between"><div style="min-width:0"><div class="cap">Continue</div><div style="font-size:16px;font-weight:700">${esc(cur.name)}</div></div><button class="btn sm primary" data-a="tab" data-t="basket">Open ${I.arrow}</button></div>
-      <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(cur)} line${noteLines(cur) === 1 ? '' : 's'} · ${esc(String(cur.text).trim().split(/\n/)[0])}</div></div>` : ''}
+      <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(cur)} line${noteLines(cur) === 1 ? '' : 's'} · ${esc(SBExport.plainLine(String(cur.text).trim().split(/\n/)[0]))}</div></div>` : ''}
     ${n && !isNote(cur) ? `<div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="between"><div><div class="cap">Continue</div><div style="font-size:16px;font-weight:700">${esc(cur.name)}</div></div><button class="btn sm primary" data-a="tab" data-t="basket">Open ${I.arrow}</button></div>
       ${cur.mode === 'shop' ? `<div class="row"><div class="prog"><i style="width:${Math.round(done / n * 100)}%"></i></div><span class="small muted">${done} of ${n} bought</span></div>`
@@ -496,32 +496,213 @@ const SCREENS = {
 function noteScreen(L) {
   const lines = noteLines(L), n = noteOpts(L);
   const meta = `Note · ${lines} line${lines === 1 ? '' : 's'} · ${L.saved ? (L.dirty ? 'unsaved changes' : 'saved') : 'not saved yet'}`;
-  const sw = (k, v, label, bg, fg) => `<button class="sw ${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}" aria-pressed="${n[k] === v}" style="background:${bg};color:${fg}">${label}</button>`;
-  const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${n[k] === v ? 'on' : ''}" data-a="noteSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const ins = [['1/2', '½'], ['1/4', '¼'], ['3/4', '¾'], ['₹', '₹'], [' kg', 'kg'], [' g', 'g'], ['# ', '#'], ['! ', '!'], ['[ ] ', '☐'], ['* ', 'Hi'], ['@date', 'Date']];
+  const tb = (act, icon, label, extra = '') => `<button class="tbtn" data-tb="${act}" aria-label="${label}" ${extra}>${icon}<small>${label}</small></button>`;
   return `<header class="top"><img class="logo" src="${LOGO}" alt=""><button class="grow" data-a="renameList" aria-label="Rename note" style="border:0;background:none;text-align:left;padding:0;color:var(--text);min-width:0"><span class="h1t">${esc(L.name)} <span style="color:var(--dim);display:inline-block;width:14px;vertical-align:-1px">${I.pencil}</span></span><span class="sub" id="noteMeta" style="display:block">${meta}</span></button>
       <button class="ibtn gold" data-a="saveList" aria-label="Save note">${I.save}</button><button class="ibtn ghost" data-a="basketMenu" aria-label="More options">${I.more}</button></header>
-    <main>
-      <label class="field"><span>Heading (printed on top — leave empty for none)</span><input class="input notehead" data-nf="title" maxlength="80" value="${esc(n.title)}" placeholder="e.g. Medicines, Amma's list, Note for Ravi"></label>
-      <div class="pills insbar" role="toolbar" aria-label="Quick insert">${ins.map(([v, l]) => `<button class="pill" data-ins="${esc(v)}" aria-label="Insert ${esc(l)}">${esc(l)}</button>`).join('')}</div>
-      <label class="sr" for="noteText">Note text</label>
-      <textarea id="noteText" class="notepad paper-${n.paperColor}" data-note="1" spellcheck="false" style="color:${INK_COLORS[n.ink]}" placeholder="Type or paste anything, one line at a time.&#10;&#10;தக்காளி - அரை கிலோ&#10;Onion 1 kg&#10;* Paracetamol 500 - after food&#10;[ ] Pay electricity bill&#10;Please call me after 6 pm.">${esc(L.text || '')}</textarea>
-      <p class="small muted" style="margin:0">Each line you type becomes a line on the page; long lines wrap. Start a line with <b>#</b> for a section heading (lines under it share its colour), <b>!</b> for must-buy (★), <b>*</b> to highlight, or <b>[ ]</b> for a tick box (<b>[x]</b> ticked).</p>
-      <div class="between"><span class="h2">Page view</span><label class="toggle"><input type="checkbox" data-a="notePV" ${ui.notePV ? 'checked' : ''} aria-label="Show page view while typing"><i></i></label></div>
-      ${ui.notePV ? `<div class="pages" id="notePages"><div class="small muted" style="text-align:center">Drawing…</div></div>` : ''}
-      <details class="card" id="noteStyle" ${ui.noteStyleOpen ? 'open' : ''}><summary class="h2" style="cursor:pointer">Page style</summary>
-        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
-          <div class="set-row"><span class="lbl">Show date</span><label class="toggle"><input type="checkbox" data-nf="showDate" ${n.showDate ? 'checked' : ''} aria-label="Show date"><i></i></label></div>
-          <div><div class="cap" style="margin-bottom:6px">Ink colour</div><div class="swatches">${[['blue', 'Dark blue'], ['royal', 'Blue'], ['black', 'Black'], ['red', 'Red'], ['green', 'Green'], ['violet', 'Violet'], ['maroon', 'Maroon']].map(([v, l]) => sw('ink', v, l, INK_COLORS[v], '#fff')).join('')}</div></div>
-          <div><div class="cap" style="margin-bottom:6px">Paper</div>${seg('paper', [['ruled', 'Ruled'], ['plain', 'Plain'], ['squared', 'Squared'], ['margin', 'Margin']])}</div>
-          <div><div class="cap" style="margin-bottom:6px">Paper colour</div><div class="swatches">${sw('paperColor', 'white', 'White', '#fdfdfb', '#1b1d22')}${sw('paperColor', 'cream', 'Cream', '#fbf5e6', '#1b1d22')}${sw('paperColor', 'yellow', 'Yellow', '#fff6cf', '#1b1d22')}</div></div>
-          <div><div class="cap" style="margin-bottom:6px">Numbering</div>${seg('bullets', [['none', 'None'], ['num', '1. 2. 3.'], ['dot', '•  Dots']])}</div>
-          <div><div class="cap" style="margin-bottom:6px">Text size</div>${seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])}</div>
-          ${noteSections(L).length ? `<div><div class="cap" style="margin-bottom:6px">Section colours</div>${noteSections(L).map((nm, i) => { const cur = n.sectionColors[nm.toLowerCase()] || SECTION_AUTO[i % SECTION_AUTO.length]; return `<div style="margin-bottom:8px"><div class="small" style="font-weight:700;color:${INK_COLORS[cur]};margin-bottom:4px"># ${esc(nm)}</div><div class="swatches">${INK_LIST.map(([v, l]) => `<button class="sw ${cur === v ? 'on' : ''}" data-a="secColor" data-s="${esc(nm.toLowerCase())}" data-v="${v}" style="background:${INK_COLORS[v]};color:#fff;min-width:0;height:32px" aria-label="${l}">${cur === v ? '✓' : ''}</button>`).join('')}</div></div>`; }).join('')}</div>` : ''}
-          <label class="field"><span>Signature (optional, after the last line)</span><input class="input" data-nf="sign" maxlength="80" value="${esc(n.sign)}" placeholder="e.g. — Amma, Thank you"></label>
-        </div></details>
+    <main class="notemain">
+      <input class="input notehead" data-nf="title" maxlength="80" value="${esc(n.title)}" placeholder="Heading (optional) — e.g. Medicines, Amma's list" aria-label="Heading printed on top">
+      <div id="ned" class="ned paper-${n.paperColor} pp-${n.paper}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" spellcheck="false" data-ph="Type or paste anything, one line at a time…" style="--ink:${INK_COLORS[n.ink]};font-family:${esc(SBExport.family(S.settings.font))}"></div>
+      ${ui.notePV ? `<div class="between"><span class="h2">Page view</span><button class="link" data-tb="view">Hide</button></div><div class="pages" id="notePages"><div class="small muted" style="text-align:center">Drawing…</div></div>` : ''}
+      <div style="height:${ui.noteMore ? 150 : 96}px"></div>
     </main>
-    <div class="actionbar"><button class="btn" data-a="clearNote" ${hasContent(L) ? '' : 'disabled'}>Clear</button><button class="btn primary" style="flex:1" data-a="go" data-s="preview" id="notePreview" ${hasContent(L) ? '' : 'disabled'}>Preview &amp; share ${I.arrow}</button></div>`;
+    <div class="ntool" id="ntool" role="toolbar" aria-label="Note toolbar">
+      <div class="nrow ${ui.noteColour ? '' : 'hidden'}" id="ncolours">${[['', 'Auto'], ...INK_LIST].map(([v, l]) => `<button class="csw" data-tb="color" data-v="${v}" aria-label="${l} pen" style="${v ? 'background:' + INK_COLORS[v] : ''}">${v ? '' : 'Auto'}</button>`).join('')}</div>
+      <div class="nrow ${ui.noteMore ? '' : 'hidden'}" id="nmore">${[['1/2', '½'], ['1/4', '¼'], ['3/4', '¾'], ['₹', '₹'], [' kg', 'kg'], [' g', 'g'], [' Nos', 'Nos'], ['@date', 'Date']].map(([v, l]) => `<button class="pill" data-tb="ins" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+      <div class="nwrap"><div class="nbar">
+        ${tb('box', '<span class="ti">☐</span>', 'Tick')}
+        ${tb('must', '<span class="ti" style="color:#c0392b">★</span>', 'Must')}
+        ${tb('head', '<span class="ti" style="font-weight:900">H</span>', 'Section')}
+        ${tb('colours', `<span class="ti"><span class="dot" style="background:${INK_COLORS[n.ink]}"></span></span>`, 'Colour')}
+        ${tb('hl', '<span class="ti hlb">A</span>', 'Mark')}
+        ${tb('list', `<span class="ti">${n.bullets === 'num' ? '1.' : n.bullets === 'dot' ? '•' : '≡'}</span>`, n.bullets === 'num' ? '1 2 3' : n.bullets === 'dot' ? 'Dots' : 'List')}
+        ${tb('undo', '<span class="ti">↶</span>', 'Undo')}
+        ${tb('more', '<span class="ti">½</span>', 'Insert')}
+        ${tb('view', '<span class="ti">👁</span>', ui.notePV ? 'Hide' : 'View')}
+        ${tb('page', '<span class="ti">⚙</span>', 'Page')}
+      </div>
+      <button class="tbtn go" data-a="go" data-s="preview" id="notePreview" ${hasContent(L) ? '' : 'disabled'} aria-label="Preview and share">${I.arrow}<small>Share</small></button></div>
+    </div>`;
+}
+/* ---------- rich notepad: each line is a block with its own formatting, saved as simple marks in the text ---------- */
+const NoteEd = {
+  undo: [], last: '', t: 0,
+  esc0: t => /^[#!*[{​]/.test(t) ? '​' + t : t,
+  parse(text) {
+    const n = noteOpts(S.current);
+    return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(raw => {
+      let t = raw; const a = {};
+      const cm = t.match(/^\s*\{c=(\w+)\}\s*/); if (cm) { if (INK_COLORS[cm[1]]) a.c = cm[1]; t = t.slice(cm[0].length); }
+      const hm = t.match(/^#+\s*(.*)$/);
+      if (hm) { a.head = 1; t = hm[1]; if (!a.c && n.sectionColors[t.trim().toLowerCase()]) a.c = n.sectionColors[t.trim().toLowerCase()]; return { t: t.replace(/^​/, ''), a }; }
+      for (;;) {
+        if (/^!\s*/.test(t)) { a.must = 1; t = t.replace(/^!\s*/, ''); continue; }
+        if (/^\*\s*/.test(t)) { a.hl = 1; t = t.replace(/^\*\s*/, ''); continue; }
+        const b = t.match(/^\[( |x|X|✓)?\]\s*/); if (b) { a.box = b[1] && b[1].trim() ? 'done' : 'empty'; t = t.slice(b[0].length); continue; }
+        break;
+      }
+      return { t: t.replace(/^​/, ''), a };
+    });
+  },
+  line(l) {
+    const a = l.a, p = (a.c ? `{c=${a.c}} ` : '');
+    if (a.head) return p + '# ' + this.esc0(l.t);
+    return p + (a.must ? '! ' : '') + (a.hl ? '* ' : '') + (a.box ? (a.box === 'done' ? '[x] ' : '[ ] ') : '') + this.esc0(l.t);
+  },
+  el() { return $('#ned'); },
+  mount() {
+    const ed = this.el(); if (!ed) return;
+    const lines = this.parse(S.current.text);
+    ed.innerHTML = lines.map(l => this.html(l)).join('') || this.html({ t: '', a: {} });
+    this.last = S.current.text || ''; this.undo = [];
+    this.decorate();
+  },
+  html(l) {
+    const a = l.a || {};
+    const attrs = Object.entries(a).filter(([, v]) => v).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+    return `<div class="nl"${attrs}>${l.t ? esc(l.t) : '<br>'}</div>`;
+  },
+  /* make every child a proper line div (browsers sometimes add text nodes or spans) */
+  normalize() {
+    const ed = this.el(); if (!ed) return;
+    [...ed.childNodes].forEach(nd => {
+      if (nd.nodeType === 3) { if (!nd.textContent) { nd.remove(); return; } const d = document.createElement('div'); d.className = 'nl'; nd.replaceWith(d); d.appendChild(nd); return; }
+      if (nd.nodeType !== 1) { nd.remove(); return; }
+      if (nd.tagName !== 'DIV') { const d = document.createElement('div'); d.className = 'nl'; nd.replaceWith(d); d.appendChild(nd); return; }
+      nd.classList.add('nl');
+      const inner = nd.querySelectorAll('div'); if (inner.length) { const parts = nd.innerText.split('\n'); const frag = document.createDocumentFragment(); parts.forEach((t, i) => { const d = nd.cloneNode(false); d.textContent = t; if (!t) d.innerHTML = '<br>'; frag.appendChild(d); }); nd.replaceWith(frag); }
+    });
+    if (!ed.children.length) ed.innerHTML = '<div class="nl"><br></div>';
+  },
+  read() {
+    return [...this.el().children].map(d => {
+      const a = {}; ['head', 'must', 'hl', 'box', 'c'].forEach(k => { if (d.dataset[k]) a[k] = d.dataset[k]; });
+      return { t: (d.innerText || '').replace(/\n/g, ' ').replace(/​/g, ''), a };
+    });
+  },
+  save(pushUndo = true) {
+    const lines = this.read();
+    while (lines.length > 1 && !lines[lines.length - 1].t && !Object.keys(lines[lines.length - 1].a).length) lines.pop();
+    const text = lines.map(l => this.line(l)).join('\n');
+    if (text === this.last) return;
+    if (pushUndo) { this.undo.push(this.last); if (this.undo.length > 60) this.undo.shift(); }
+    this.last = text; S.current.text = text.slice(0, 20000); touch();
+    const has = hasContent(S.current), n = noteLines(S.current);
+    const pv = $('#notePreview'); if (pv) pv.disabled = !has;
+    const m = $('#noteMeta'); if (m) m.textContent = `Note · ${n} line${n === 1 ? '' : 's'} · ${S.current.saved ? 'unsaved changes' : 'not saved yet'}`;
+    if (ui.notePV) NotePV.schedule();
+  },
+  /* colours, numbering, boxes and stars shown live in the editor */
+  decorate() {
+    const ed = this.el(); if (!ed) return;
+    const n = noteOpts(S.current); const ink = INK_COLORS[n.ink];
+    const auto = ['royal', 'red', 'green', 'violet', 'maroon', 'black', 'blue']; let ai = 0, sec = null, num = 0;
+    const meas = document.createElement('canvas').getContext('2d'); meas.font = `22px ${SBExport.family(S.settings.font)}`;
+    for (const d of ed.children) {
+      const a = d.dataset; const empty = !(d.innerText || '').trim();
+      if (a.head) { sec = INK_COLORS[a.c] || INK_COLORS[auto[ai++ % auto.length]]; num = 0; d.style.color = sec; d.style.setProperty('--pl', '0px'); d.removeAttribute('data-pre'); continue; }
+      d.style.color = a.c ? INK_COLORS[a.c] : sec || (a.must ? INK_COLORS[S.settings.mustInk] || INK_COLORS.red : ink);
+      let pre = '';
+      if (!empty || a.box || a.must) {
+        if (a.box) pre = a.box === 'done' ? '☑ ' : '☐ ';
+        else if (n.bullets === 'num' && !empty) pre = (++num) + '. ';
+        else if (n.bullets === 'dot' && !empty) pre = '•  ';
+      }
+      const pw = pre ? meas.measureText(pre).width + 2 : 0;
+      if (pre) d.dataset.pre = pre; else d.removeAttribute('data-pre');
+      d.style.setProperty('--sx', pw + 'px');
+      d.style.setProperty('--pl', (pw + (a.must ? 24 : 0)) + 'px');
+    }
+    const cb = $('#ntool .dot'); if (cb) cb.style.background = ink;
+  },
+  linesInSelection() {
+    const ed = this.el(), sel = window.getSelection(); if (!ed || !sel.rangeCount) return [];
+    const r = sel.getRangeAt(0); if (!ed.contains(r.startContainer)) return [];
+    const lineOf = nd => { while (nd && nd.parentNode !== ed) nd = nd.parentNode; return nd; };
+    const a = lineOf(r.startContainer), b = lineOf(r.endContainer); if (!a) return [];
+    const all = [...ed.children]; const i = all.indexOf(a), j = Math.max(i, all.indexOf(b));
+    return all.slice(i, j + 1);
+  },
+  lastLines: [],
+  apply(fn) {
+    let ls = this.linesInSelection(); if (!ls.length) ls = this.lastLines.filter(d => d.isConnected);
+    if (!ls.length) { const ed = this.el(); ls = ed && ed.lastElementChild ? [ed.lastElementChild] : []; }
+    if (!ls.length) return;
+    fn(ls); this.decorate(); this.save();
+  },
+  toggle(key, val = '1') {
+    this.apply(ls => {
+      const on = ls.every(d => d.dataset[key]);
+      ls.forEach(d => {
+        if (on) delete d.dataset[key]; else { d.dataset[key] = val; if (key === 'head') { delete d.dataset.must; delete d.dataset.box; delete d.dataset.hl; } else delete d.dataset.head; }
+      });
+    });
+  },
+  /* Enter: new line keeps the tick box (unticked) and colour, but not section, star or highlight */
+  splitLine(inherit = true) {
+    const sel = window.getSelection(); if (!sel.rangeCount) return;
+    const r = sel.getRangeAt(0); const ed = this.el();
+    let line = r.startContainer; while (line && line.parentNode !== ed) line = line.parentNode;
+    if (!line) return;
+    /* Enter on an empty tick-box line ends the checklist, like a notepad */
+    if (inherit && !(line.innerText || '').trim() && (line.dataset.box || line.dataset.must)) { delete line.dataset.box; delete line.dataset.must; this.decorate(); this.save(); return; }
+    r.deleteContents();
+    const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEndAfter(line.lastChild || line);
+    const frag = tail.extractContents();
+    const nd = document.createElement('div'); nd.className = 'nl';
+    const txt = (frag.textContent || '');
+    nd.textContent = txt; if (!txt) nd.innerHTML = '<br>';
+    if (!(line.innerText || '').replace(/\n/g, '')) line.innerHTML = '<br>';
+    const a = line.dataset;
+    if (inherit && a.box) nd.dataset.box = 'empty'; if (a.c && !a.head) nd.dataset.c = a.c;
+    line.after(nd);
+    const nr = document.createRange(); nr.setStart(nd.firstChild && nd.firstChild.nodeType === 3 ? nd.firstChild : nd, 0); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr);
+    this.decorate(); this.save();
+    nd.scrollIntoView({ block: 'nearest' });
+  },
+  insertText(text) {
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    lines.forEach((t, i) => { if (i) this.splitLine(false); if (t) document.execCommand('insertText', false, t); });
+    this.normalize(); this.decorate(); this.save();
+  },
+  doUndo() {
+    if (!this.undo.length) { toast('Nothing to undo'); return; }
+    const prev = this.undo.pop(); S.current.text = prev; this.last = prev; touch();
+    const ed = this.el(); ed.innerHTML = this.parse(prev).map(l => this.html(l)).join('') || this.html({ t: '', a: {} }); this.decorate();
+    if (ui.notePV) NotePV.schedule();
+  }
+};
+function notePageSheet() {
+  let L;
+  const html = () => {
+    const n = noteOpts(S.current);
+    const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${n[k] === v ? 'on' : ''}" data-ps="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+    const sw = (k, v, label, bg, fg) => `<button class="sw ${n[k] === v ? 'on' : ''}" data-ps="${k}" data-v="${v}" style="background:${bg};color:${fg}">${label}</button>`;
+    return `<h3>Page</h3>
+      <div class="set-row"><span class="lbl">Show date</span><label class="toggle"><input type="checkbox" data-psd="1" ${n.showDate ? 'checked' : ''} aria-label="Show date"><i></i></label></div>
+      <div><div class="cap" style="margin-bottom:6px">Pen colour (whole note)</div><div class="swatches">${INK_LIST.map(([v, l]) => sw('ink', v, l, INK_COLORS[v], '#fff')).join('')}</div></div>
+      <div><div class="cap" style="margin-bottom:6px">Paper</div>${seg('paper', [['ruled', 'Ruled'], ['plain', 'Plain'], ['squared', 'Squared'], ['margin', 'Margin']])}</div>
+      <div><div class="cap" style="margin-bottom:6px">Paper colour</div><div class="swatches">${sw('paperColor', 'white', 'White', '#fdfdfb', '#1b1d22')}${sw('paperColor', 'cream', 'Cream', '#fbf5e6', '#1b1d22')}${sw('paperColor', 'yellow', 'Yellow', '#fff6cf', '#1b1d22')}</div></div>
+      <div><div class="cap" style="margin-bottom:6px">Numbering</div>${seg('bullets', [['none', 'None'], ['num', '1. 2. 3.'], ['dot', '• Dots']])}</div>
+      <div><div class="cap" style="margin-bottom:6px">Text size on the page</div>${seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])}</div>
+      <div><div class="cap" style="margin-bottom:6px">Star colour</div><div class="swatches">${STAR_LIST.map(([v, l, c]) => `<button class="sw ${S.settings.starColor === v ? 'on' : ''}" data-st="${v}" style="background:${c};color:#fff">★ ${l}</button>`).join('')}</div></div>
+      <div class="set-row"><span><span class="lbl">Show what ★ means</span><br><span class="hint">“★ ${esc(S.settings.keyText)}” at the end</span></span><label class="toggle"><input type="checkbox" data-psk="1" ${S.settings.mustKey ? 'checked' : ''} aria-label="Show what star means"><i></i></label></div>
+      <label class="field"><span>Signature (after the last line)</span><input class="input" data-pss="1" maxlength="80" value="${esc(n.sign)}" placeholder="e.g. — Amma, Thank you"></label>
+      <button class="btn primary block" data-ps="close">Done</button>`;
+  };
+  const redraw = () => { const box = L.el.firstElementChild; const y = box.scrollTop; box.innerHTML = '<div class="grab"></div>' + html(); box.scrollTop = y; };
+  const setN = (k, v) => { S.current.note = Object.assign(noteOpts(S.current), { [k]: v }); touch(); };
+  L = openLayer(html(), { onClose: () => refreshKeepScroll() });
+  L.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-ps],[data-st]'); if (!b) return;
+    if (b.dataset.st) { S.settings.starColor = b.dataset.st; persist(); redraw(); return; }
+    if (b.dataset.ps === 'close') { closeLayer(); return; }
+    setN(b.dataset.ps, b.dataset.v); redraw();
+  });
+  L.el.addEventListener('change', e => {
+    if (e.target.dataset.psd) setN('showDate', e.target.checked);
+    if (e.target.dataset.psk) { S.settings.mustKey = e.target.checked; persist(); }
+  });
+  L.el.addEventListener('input', e => { if (e.target.dataset.pss) setN('sign', e.target.value.slice(0, 80)); });
 }
 const STAR_LIST = [['darkred', 'Dark red', '#9B1C1C'], ['red', 'Red', '#c0262d'], ['gold', 'Gold', '#c8961e'], ['green', 'Green', '#17703a'], ['royal', 'Blue', '#1d46b4'], ['black', 'Black', '#1c1c1c']];
 const STAR_COLORS = Object.fromEntries(STAR_LIST.map(([k, , c]) => [k, c]));
@@ -571,7 +752,7 @@ function listCard(l) {
   const t = totals(l);
   const pics = l.rows.slice(0, 4).map(r => prod(r.pid)).filter(Boolean).map(p => pic(p)).join('');
   return `<button class="listcard" data-a="listMenu" data-id="${esc(l.id)}"><div class="row"><span style="flex:1;font-size:15.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.name)}</span>${l.template ? '<span class="badge2 tpl">Template</span>' : ''}<span class="badge2 ${l.mode}">${l.mode === 'bill' ? 'Bill' : l.mode === 'note' ? 'Note' : 'Shopping'}</span></div>
-    ${isNote(l) ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(l)} lines · ${fmtDate(l.updatedAt)} · ${esc(String(l.text || '').trim().split(/\n/)[0])}</div>` : `<div class="row"><span class="thumbs">${pics}</span><span class="small muted" style="flex:1">${l.rows.length} item${l.rows.length === 1 ? '' : 's'} · ${fmtDate(l.updatedAt)}</span>${l.mode === 'bill' && t.priced ? `<b style="color:var(--accent-text)">${money(t.total)}</b>` : ''}</div>`}</button>`;
+    ${isNote(l) ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${noteLines(l)} lines · ${fmtDate(l.updatedAt)} · ${esc(SBExport.plainLine(String(l.text || '').trim().split(/\n/)[0]))}</div>` : `<div class="row"><span class="thumbs">${pics}</span><span class="small muted" style="flex:1">${l.rows.length} item${l.rows.length === 1 ? '' : 's'} · ${fmtDate(l.updatedAt)}</span>${l.mode === 'bill' && t.priced ? `<b style="color:var(--accent-text)">${money(t.total)}</b>` : ''}</div>`}</button>`;
 }
 function savedItems(items) {
   if (ui.savedTab === 'history') {
@@ -1495,6 +1676,59 @@ async function storageInfo() {
   el.textContent = txt;
 }
 
+/* ---------- notepad events ---------- */
+document.addEventListener('beforeinput', e => {
+  if (e.target.id !== 'ned') return;
+  if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); NoteEd.splitLine(); }
+});
+document.addEventListener('paste', e => {
+  if (!e.target.closest || !e.target.closest('#ned')) return;
+  e.preventDefault(); NoteEd.insertText((e.clipboardData || window.clipboardData).getData('text/plain') || '');
+});
+document.addEventListener('focusin', e => { if (e.target.id === 'ned') document.body.classList.add('noting'); });
+document.addEventListener('focusout', e => { if (e.target.id === 'ned') setTimeout(() => { if (document.activeElement && document.activeElement.id !== 'ned') document.body.classList.remove('noting'); }, 150); });
+document.addEventListener('selectionchange', () => { const ls = NoteEd.linesInSelection ? (($('#ned') && NoteEd.linesInSelection()) || []) : []; if (ls.length) NoteEd.lastLines = ls; });
+if (window.visualViewport) {
+  const kb = () => { const v = window.visualViewport; const off = Math.max(0, window.innerHeight - v.height - v.offsetTop); document.documentElement.style.setProperty('--kb', off + 'px'); };
+  visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb);
+}
+document.addEventListener('pointerdown', e => { if (e.target.closest('[data-tb]') && e.target.closest('#ntool')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const ed = e.target.closest && e.target.closest('#ned');
+  if (ed) {
+    const line = e.target.closest('.nl');
+    if (line && line.dataset.box) { const r = line.getBoundingClientRect(); if (e.clientX - r.left < 30) { line.dataset.box = line.dataset.box === 'done' ? 'empty' : 'done'; NoteEd.decorate(); NoteEd.save(); } }
+    return;
+  }
+  const b = e.target.closest('[data-tb]'); if (!b) return;
+  const k = b.dataset.tb;
+  if (k === 'box') NoteEd.toggle('box', 'empty');
+  else if (k === 'must') NoteEd.toggle('must');
+  else if (k === 'head') NoteEd.toggle('head');
+  else if (k === 'hl') NoteEd.toggle('hl');
+  else if (k === 'colours') { ui.noteColour = !ui.noteColour; ui.noteMore = false; $('#ncolours').classList.toggle('hidden', !ui.noteColour); $('#nmore').classList.add('hidden'); }
+  else if (k === 'color') { const v = b.dataset.v; NoteEd.apply(ls => ls.forEach(d => { if (v) d.dataset.c = v; else delete d.dataset.c; })); }
+  else if (k === 'list') {
+    const n = noteOpts(S.current); n.bullets = { none: 'num', num: 'dot', dot: 'none' }[n.bullets]; S.current.note = n; touch();
+    b.querySelector('.ti').textContent = n.bullets === 'num' ? '1.' : n.bullets === 'dot' ? '•' : '≡'; b.querySelector('small').textContent = n.bullets === 'num' ? '1 2 3' : n.bullets === 'dot' ? 'Dots' : 'List';
+    NoteEd.decorate(); if (ui.notePV) NotePV.schedule(50);
+  }
+  else if (k === 'undo') NoteEd.doUndo();
+  else if (k === 'more') { ui.noteMore = !ui.noteMore; ui.noteColour = false; $('#nmore').classList.toggle('hidden', !ui.noteMore); $('#ncolours').classList.add('hidden'); }
+  else if (k === 'ins') {
+    let v = b.dataset.v; if (v === '@date') v = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const ed = $('#ned'); if (document.activeElement !== ed) { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed.lastElementChild || ed); r.collapse(false); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }
+    const sl = getSelection(); const before = sl.rangeCount && sl.anchorNode && sl.anchorNode.nodeType === 3 ? sl.anchorNode.textContent.slice(0, sl.anchorOffset) : '';
+    if (before && /\S$/.test(before) && /^[0-9A-Za-z]/.test(v)) v = ' ' + v;
+    NoteEd.insertText(v);
+  }
+  else if (k === 'view') { ui.notePV = !ui.notePV; refreshKeepScroll(); }
+  else if (k === 'page') notePageSheet();
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'ned') return;
+  NoteEd.normalize(); NoteEd.decorate(); NoteEd.save();
+});
 /* quick-insert buttons keep the keyboard open and type at the cursor */
 document.addEventListener('pointerdown', e => { if (e.target.closest('[data-ins]')) e.preventDefault(); });
 function insertInNote(v) {
